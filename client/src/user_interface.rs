@@ -12,7 +12,7 @@ pub fn write_input(prompt : &str, result : &mut String) {
 /// Parses a vector of command fields and returns a command enum    
 /// See enum definition for possible commands
 /// TODO - Write tests
-pub fn parse_command(fields : Vec<&str>) -> commands::CommandType {
+fn parse_command(fields : Vec<&str>) -> commands::CommandType {
     match fields.as_slice() {
             ["send", message, "to", username, "using", server_ip] => {
                 commands::CommandType::SendToUserUsingServer(

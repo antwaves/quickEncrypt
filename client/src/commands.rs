@@ -14,9 +14,9 @@ pub struct SendCommand {
 /// "QUIT"
 pub enum CommandType {
     SendToUserUsingServer(SendCommand),
-    OpenPersistentServerConnection,
+    OpenPersistentServerConnection, // client-side persistent
     SendToUser,
-    OpenUserConversation,
+    OpenUserConversation, // client-side conversation
     SendMessage,
     Quit,
     Unknown
@@ -26,7 +26,7 @@ pub enum CommandType {
 pub async fn send_to_user_using_server(command : SendCommand) -> std::io::Result<()> {
     let mut stream = TcpStream::connect(&command.server_ip).await?;
 
-    let message = format!("{}\n{}\n\n", command.username, command.message);
+    let message = format!("SEND\n{}\n\"{}\"\n\n", command.username, command.message);
     stream.write_all(message.as_bytes()).await?;
 
 
