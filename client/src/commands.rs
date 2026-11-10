@@ -8,19 +8,22 @@ pub struct SendCommand {
 }
 
 /// All commands possible to send
-/// SendToUserUsingServer
+/// SendToUserUsingServer - 
 /// "send hello to rob using 1.1.1.1"
+/// QUIT - quits
+/// "QUIT"
 pub enum CommandType {
     SendToUserUsingServer(SendCommand),
     OpenPersistentServerConnection,
     SendToUser,
     OpenUserConversation,
     SendMessage,
+    Quit,
     Unknown
 }
 
 
-pub async fn send_to_user_using_server(command : SendCommand) -> std::io::Result<()>{
+pub async fn send_to_user_using_server(command : SendCommand) -> std::io::Result<()> {
     let mut stream = TcpStream::connect(&command.server_ip).await?;
 
     let message = format!("{}\n{}\n\n", command.username, command.message);
@@ -30,5 +33,12 @@ pub async fn send_to_user_using_server(command : SendCommand) -> std::io::Result
     println!("{} {} {}", command.message, command.username, command.server_ip);
 
 
+    Ok(())
+}
+
+
+pub fn quit() -> std::io::Result<()> {
+    // for now, does nothing
+    // later, should include any cleanup logic
     Ok(())
 }

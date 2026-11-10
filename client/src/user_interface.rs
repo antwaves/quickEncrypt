@@ -1,5 +1,4 @@
-use std::io;
-use std::io::Write;
+use std::io::{self, Write, Error, ErrorKind};
 
 use crate::commands;
 
@@ -10,7 +9,9 @@ pub fn write_input(prompt : &str, result : &mut String) {
     io::stdin().read_line(result).expect("input failed");
 }
 
-/// Parses a vector of command fields and returns a command enum
+/// Parses a vector of command fields and returns a command enum    
+/// See enum definition for possible commands
+/// TODO - Write tests
 pub fn parse_command(fields : Vec<&str>) -> commands::CommandType {
     match fields.as_slice() {
             ["send", message, "to", username, "using", server_ip] => {
@@ -22,15 +23,33 @@ pub fn parse_command(fields : Vec<&str>) -> commands::CommandType {
                     }
                 )
             },
+            ["QUIT"] => {
+                commands::CommandType::Quit
+            }
             _ => {
                 commands::CommandType::Unknown
             }
     }
 }
 
+
+pub fn handle_invalid_input(error : std::io::Error) {
+    // this should do more later on
+
+    match error.kind() {
+        std::io::ErrorKind::InvalidInput => {
+            eprintln!("Error: Invalid socket adress (Invalid Input). An invalid IP adress was given.");
+            eprint!("Full Error: {error:?}")
+        },
+        _ => eprintln!("Error of kind {}: {}", error.kind(), error)
+    }
+}
+
+
+/// Gets a command from the user, and splits it into a vector
 pub fn get_command<'a>() -> commands::CommandType {
     let input = &mut String::new();
-    write_input("Enter", input);
+    write_input("Enter: ", input);
 
     let fields : Vec<&str> = input.trim()
         .split_whitespace()
