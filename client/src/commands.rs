@@ -24,16 +24,19 @@ pub enum CommandType {
 
 
 pub async fn send_to_user_using_server(command : SendCommand) -> std::io::Result<()> {
-    let mut stream = TcpStream::connect(&command.server_ip).await?;
+    let mut stream = TcpStream::connect(resolve_server(&command.server_ip)).await?;
 
     let message = format!("SEND\n{}\n\"{}\"\n\n", command.username, command.message);
     stream.write_all(message.as_bytes()).await?;
-
-
     println!("{} {} {}", command.message, command.username, command.server_ip);
 
-
     Ok(())
+}
+
+
+/// Takes user input, and resolves to a server ip
+fn resolve_server(server_input : &String) -> &String {
+    server_input // will eventually allow for aliasing
 }
 
 

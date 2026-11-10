@@ -13,12 +13,10 @@ async fn main() {
                 }
 
             },
-
             commands::CommandType::Quit => {
                 let _ = quit();
                 break;
             }
-
             _ => {
                 println!("Please enter a proper command")
                 
