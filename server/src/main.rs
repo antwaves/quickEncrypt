@@ -1,7 +1,4 @@
-use tokio::{
-    io::self,
-    net::TcpListener,
-};
+use tokio::{io, net::TcpListener};
 
 use server::stream;
 use server::user_store;
@@ -11,18 +8,20 @@ use server::user_store;
 #[tokio::main]
 async fn main() -> io::Result<()> {
     let user_store = user_store::UserStore::new();
-    let listener = TcpListener::bind("localhost:8001").await?; 
+    let listener = TcpListener::bind("localhost:8001").await?;
 
     loop {
-        let (mut socket, addr) = listener.accept().await?; 
+        let (mut socket, addr) = listener.accept().await?;
         println!("New connection at {}", addr);
-
-        // to-do - make this use websockets, dont open a new
-        // connection every single time
+        let connector = socket.peer_addr().unwrap();
         let user_store_copy = user_store.clone();
-        tokio::spawn(async move { 
+
+        // GET THIS WORKING
+
+        tokio::spawn(async move {
+            // to-do - make this use websockets, dont open a new
             let (mut reader, mut _writer) = socket.split();
-            let _ = stream::respond_to_stream(&mut reader, &user_store_copy).await;
-        }); 
+            let _ = stream::respond_to_stream(&mut reader, &user_store_copy, connector).await;
+        });
     }
 }
