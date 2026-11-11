@@ -9,9 +9,7 @@ pub fn write_input(prompt : &str, result : &mut String) {
     io::stdin().read_line(result).expect("input failed");
 }
 
-/// Parses a vector of command fields and returns a command enum    
-/// See enum definition for possible commands
-/// TODO - Write tests
+/// Parses a vector of command fields and returns a command enum. See [`crate::commands::CommandType`]
 fn parse_command(fields : Vec<&str>) -> commands::CommandType {
     match fields.as_slice() {
             ["send", message, "to", username, "using", server_ip] => {
@@ -32,7 +30,7 @@ fn parse_command(fields : Vec<&str>) -> commands::CommandType {
     }
 }
 
-
+/// Handles any invalid input given by the user
 pub fn handle_invalid_input(error : std::io::Error) {
     // this should do more later on
 
@@ -46,7 +44,12 @@ pub fn handle_invalid_input(error : std::io::Error) {
 }
 
 
-/// Gets a command from the user, and splits it into a vector
+/// Gets a command from the user, and parses it into a `CommandType`.
+/// See [`crate::commands::CommandType`]
+/// 
+/// # Input Usage
+/// - `send {message} to {username} using {server_ip}`
+/// - `QUIT`
 pub fn get_command<'a>() -> commands::CommandType {
     let input = &mut String::new();
     write_input("Enter: ", input);
