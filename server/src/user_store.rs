@@ -32,7 +32,7 @@ impl UserStore {
         Ok(())
     }
 
-    pub fn get_user_ip(self: &Self, username: &str) -> Option<String> {
+    pub fn get_user_socket(self: &Self, username: &str) -> Option<String> {
         let user_map = self.users.lock().unwrap();
         user_map.get(username).cloned()
     }
