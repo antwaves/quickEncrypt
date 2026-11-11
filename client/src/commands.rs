@@ -1,9 +1,16 @@
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncWriteExt};
 use tokio::net::TcpStream;
 
 /// Contains information needed to route a message through a server
 pub struct SendCommand {
     pub message : String,
+    pub username : String,
+    pub server_ip : String
+}
+
+
+/// Contains information needed to register as a user at a server
+pub struct RegisterCommand { 
     pub username : String,
     pub server_ip : String
 }
@@ -15,12 +22,14 @@ pub enum CommandType {
     SendToUser,
     OpenUserConversation, // client-side conversation
     SendMessage,
-    RegisterAsUser,
+    RegisterAsUser(RegisterCommand),
     AnnounceAsUser,
     Quit,
     Unknown
 }
 
+
+// TODO : REFACTOR 
 /// sends a request over TCP to a server to route a message to a given user
 /// 
 /// Sends a (currently) plaintext request over TCP to a server, asking the server to route the 
@@ -30,7 +39,15 @@ pub async fn send_to_user_using_server(command : SendCommand) -> std::io::Result
 
     let message = format!("SEND\n{}\n\"{}\"\n\n", command.username, command.message);
     stream.write_all(message.as_bytes()).await?;
-    println!("{} {} {}", command.message, command.username, command.server_ip);
+
+    Ok(())
+}
+
+pub async fn register_as_user_at_server(command : RegisterCommand) -> std::io::Result<()> {
+    let mut stream = TcpStream::connect(resolve_server(&command.server_ip)).await?;
+    let message = format!("REGISTER\n{}\n\n", command.username);
+
+    stream.write_all(message.as_bytes()).await?;
 
     Ok(())
 }

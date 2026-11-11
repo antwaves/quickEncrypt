@@ -13,6 +13,13 @@ async fn main() {
                 }
 
             },
+            commands::CommandType::RegisterAsUser(user_info) => {
+                let result = commands::register_as_user_at_server(user_info).await;
+                match result {
+                    Ok(()) => println!("Registered sucessfully!"),
+                    Err(e) => user_interface::handle_invalid_input(e),
+                }
+            }
             commands::CommandType::Quit => {
                 let _ = quit();
                 break;

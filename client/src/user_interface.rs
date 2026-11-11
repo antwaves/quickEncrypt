@@ -1,4 +1,4 @@
-use std::io::{self, Write, Error, ErrorKind};
+use std::io::{self, Write};
 
 use crate::commands;
 
@@ -12,20 +12,28 @@ pub fn write_input(prompt : &str, result : &mut String) {
 /// Parses a vector of command fields and returns a command enum. See [`crate::commands::CommandType`]
 fn parse_command(fields : Vec<&str>) -> commands::CommandType {
     match fields.as_slice() {
-            ["send", message, "to", username, "using", server_ip] => {
-                commands::CommandType::SendToUserUsingServer(
-                    commands::SendCommand {
-                        message :message.to_string(), 
-                        username : username.to_string(), 
-                        server_ip : server_ip.to_string()
-                    }
-                )
-            },
-            ["QUIT"] => {
-                commands::CommandType::Quit
-            }
-            _ => {
-                commands::CommandType::Unknown
+        ["send", message, "to", username, "using", server_ip] => {
+            commands::CommandType::SendToUserUsingServer(
+                commands::SendCommand {
+                    message : message.to_string(), 
+                    username : username.to_string(), 
+                    server_ip : server_ip.to_string()
+                }
+            )
+        },
+        ["register", "as", username, "at", server_ip] => {
+            commands::CommandType::RegisterAsUser(
+                commands::RegisterCommand {
+                    username : username.to_string(),
+                    server_ip : server_ip.to_string()
+                }
+            )
+        },
+        ["QUIT"] => {
+            commands::CommandType::Quit
+        },
+        _ => {
+            commands::CommandType::Unknown
             }
     }
 }
