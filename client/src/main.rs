@@ -4,7 +4,9 @@ use client::{commands::{self, quit}, user_interface};
 #[tokio::main]
 async fn main() {
     loop {
-        match user_interface::get_command() {
+        let input = &mut String::new();
+
+        match user_interface::get_command(input) {
             commands::CommandType::SendToUserUsingServer(command_message) => {
                 let result = commands::send_to_user_using_server(command_message).await;
                 match result {

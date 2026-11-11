@@ -10,23 +10,16 @@ pub fn write_input(prompt : &str, result : &mut String) {
 }
 
 /// Parses a vector of command fields and returns a command enum. See [`crate::commands::CommandType`]
-fn parse_command(fields : Vec<&str>) -> commands::CommandType {
+fn parse_command(fields : Vec<&str>) -> commands::CommandType<'_> {
     match fields.as_slice() {
         ["send", message, "to", username, "using", server_ip] => {
             commands::CommandType::SendToUserUsingServer(
-                commands::SendCommand {
-                    message : message.to_string(), 
-                    username : username.to_string(), 
-                    server_ip : server_ip.to_string()
-                }
+                commands::SendCommand {message, username,server_ip}
             )
         },
         ["register", "as", username, "at", server_ip] => {
             commands::CommandType::RegisterAsUser(
-                commands::RegisterCommand {
-                    username : username.to_string(),
-                    server_ip : server_ip.to_string()
-                }
+                commands::RegisterCommand { username, server_ip }
             )
         },
         ["QUIT"] => {
@@ -58,8 +51,7 @@ pub fn handle_invalid_input(error : std::io::Error) {
 /// # Input Usage
 /// - `send {message} to {username} using {server_ip}`
 /// - `QUIT`
-pub fn get_command<'a>() -> commands::CommandType {
-    let input = &mut String::new();
+pub fn get_command<'a>(input : &mut String) -> commands::CommandType<'_> {
     write_input("Enter: ", input);
 
     let fields : Vec<&str> = input.trim()
