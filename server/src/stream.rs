@@ -1,11 +1,12 @@
 use tokio::io::{AsyncBufReadExt, BufReader};
 
+
 use crate::request;
 use crate::route;
 use crate::user_store;
 
 /// takes a stream, reads it, and runs the necessary action based on the request
-pub async fn respond_to_stream<'a>(reader : &mut tokio::net::tcp::ReadHalf<'a>, user_store : &mut user_store::UserStore) -> std::io::Result<()>  {
+pub async fn respond_to_stream<'a>(reader : &mut tokio::net::tcp::ReadHalf<'a>, user_store : &user_store::UserStore) -> std::io::Result<()>  {
     let mut str_buf = String::new();
     
     let buffer = accept_sock_stream(&mut str_buf, reader).await;
@@ -23,7 +24,7 @@ pub async fn respond_to_stream<'a>(reader : &mut tokio::net::tcp::ReadHalf<'a>, 
             route::route_msg(message_info);
         },
         request::Action::RegisterUser(user_info) => {
-            print!("{user_info:?}");
+            print!("user info : {user_info:?}");
             let _ = user_store.register_user(user_info);
         }
         _ => {

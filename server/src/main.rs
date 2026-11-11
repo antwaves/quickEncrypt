@@ -6,11 +6,11 @@ use tokio::{
 use server::stream;
 use server::user_store;
 
-
+// mutex for the user store
 // from oida.dev/rust-tokio-guide/getting-started/
 #[tokio::main]
 async fn main() -> io::Result<()> {
-    let mut user_store = user_store::UserStore::new();
+    let user_store = user_store::UserStore::new();
     let listener = TcpListener::bind("localhost:8001").await?; 
 
     loop {
@@ -19,9 +19,10 @@ async fn main() -> io::Result<()> {
 
         // to-do - make this use websockets, dont open a new
         // connection every single time
+        let user_store_copy = user_store.clone();
         tokio::spawn(async move { 
             let (mut reader, mut _writer) = socket.split();
-            let _ = stream::respond_to_stream(&mut reader, &mut user_store).await;
+            let _ = stream::respond_to_stream(&mut reader, &user_store_copy).await;
         }); 
     }
 }
