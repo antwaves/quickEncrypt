@@ -19,9 +19,8 @@ async fn main() -> io::Result<()> {
         // GET THIS WORKING
 
         tokio::spawn(async move {
-            // to-do - make this use websockets, dont open a new
-            let (mut reader, mut _writer) = socket.split();
-            let _ = stream::respond_to_stream(&mut reader, &user_store_copy, connector).await;
+            // to-do - make this use websockets
+            let _ = stream::respond_to_stream(&mut socket, &user_store_copy, connector).await;
         });
     }
 }
