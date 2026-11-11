@@ -9,7 +9,16 @@ pub struct UserStore { // should eventually become a database
 
 
 impl UserStore{ 
-    pub fn register_user(self : &Self, user_info : request::UserInfo) {
-        
+    pub fn new() -> UserStore {
+        UserStore { users : HashMap::new() }
+    }
+
+    pub fn register_user(self : &mut Self, user_info : request::UserInfo) -> Result<(), String> {
+        self.users.insert(user_info.username.to_string(), user_info.ip_addr.to_string());
+        Ok(())
+    }
+
+    pub fn get_user_ip(self : &Self, username : &str) -> Option<&String> {
+        self.users.get(username)
     }
 }
