@@ -1,26 +1,45 @@
-use tokio::{io, net::TcpListener};
+use futures_util::future::Join;
+use tokio::{io, signal, task::JoinSet, net::TcpListener};
+use tokio_tungstenite::accept_async;
+use tokio_tungstenite::tungstenite::Message;
+use futures_util::{SinkExt, StreamExt};
 
 use server::stream;
 use server::user_store;
 
-// mutex for the user store
 // from oida.dev/rust-tokio-guide/getting-started/
 #[tokio::main]
 async fn main() -> io::Result<()> {
     let user_store = user_store::UserStore::new();
     let listener = TcpListener::bind("localhost:8001").await?;
+    let mut tasks = JoinSet::new();
 
     loop {
-        let (mut socket, addr) = listener.accept().await?;
-        println!("New connection at {}", addr);
-        let connector = socket.peer_addr().unwrap();
-        let user_store_copy = user_store.clone();
+        tokio::select! {
+            Ok((stream, addr)) = listener.accept() => {
+                tasks.spawn (async move {
+                    let Ok(ws) = accept_async(stream).await else {
+                        return;
+                    };
+                    let user_store_copy = user_store.clone();
+                    let (mut sink, mut source) = ws.split();
 
-        // GET THIS WORKING
 
-        tokio::spawn(async move {
-            // to-do - make this use websockets
-            let _ = stream::respond_to_stream(&mut socket, &user_store_copy, connector).await;
-        });
+                    // GET THIS WORKING
+                    // https://websocket.org/guides/languages/rust/
+
+                    let _ = stream::respond_to_stream(&mut socket, &user_store_copy, addr).await;
+                });
+            },
+            _ = signal::ctrl_c() => {
+                eprint!("shutting down, draining");
+                break;
+            }
+        }
     }
+    
+    while tasks.join_next().await.is_some() {}
+    Ok(())
+
+        
 }
