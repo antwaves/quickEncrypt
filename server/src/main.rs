@@ -1,8 +1,5 @@
-use futures_util::future::Join;
 use tokio::{io, signal, task::JoinSet, net::TcpListener};
 use tokio_tungstenite::accept_async;
-use tokio_tungstenite::tungstenite::Message;
-use futures_util::{SinkExt, StreamExt};
 
 use server::stream;
 use server::user_store;
@@ -17,18 +14,14 @@ async fn main() -> io::Result<()> {
     loop {
         tokio::select! {
             Ok((stream, addr)) = listener.accept() => {
+                let user_store_copy = user_store.clone();
                 tasks.spawn (async move {
-                    let Ok(ws) = accept_async(stream).await else {
-                        return;
+                    let Ok(mut ws) = accept_async(stream).await else {
+                        return Err(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "Handshake failed "));
                     };
-                    let user_store_copy = user_store.clone();
-                    let (mut sink, mut source) = ws.split();
 
-
-                    // GET THIS WORKING
-                    // https://websocket.org/guides/languages/rust/
-
-                    let _ = stream::respond_to_stream(&mut socket, &user_store_copy, addr).await;
+                    let result = stream::respond_to_stream(&mut ws, &user_store_copy, addr).await;
+                    result
                 });
             },
             _ = signal::ctrl_c() => {
