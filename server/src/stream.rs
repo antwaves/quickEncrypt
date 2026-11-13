@@ -5,7 +5,6 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{self, WebSocketStream};
 
 use crate::request;
-use crate::route;
 use crate::user_store;
 
 /// takes a stream, reads it, and runs the necessary action based on the request

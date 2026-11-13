@@ -8,4 +8,4 @@ tokio = { version = "1", features = ["full"] }
 tokio-tungstenite = "0.26"
 futures-util = "0.3"
 fibre = "0.6.9"
-rand = "0.1"
+rand = "0.10.3"

@@ -1,27 +1,28 @@
-use std::{io::{self, Write}};
-use crate::{commands::{self, quit}, user_interface};
+use crate::{commands::{self, quit}, request_handler, user_interface};
+use fibre::spsc;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 
 /// Returns a handle to an input thread, which parses user input and sends it to a websocket thread
-pub fn get_input_thread() -> tokio::task::JoinHandle<()> {
+pub fn get_input_thread(mut sender_channel : spsc::BoundedAsyncSender<request_handler::Request>) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
+        let mut stdout = tokio::io::stdout();
+
         loop {
-            let input = &mut String::new();
+            let mut input = String::new();
 
-            match user_interface::get_command(input) {
+            // this is left overly complicated to allow for it to be expanded on in the future
+            let cmd = match user_interface::get_command(&mut input, &mut stdout).await {
                 commands::CommandType::SendToUserUsingServer(command_message) => {
-                    let result = commands::send_to_user_using_server(command_message).await;
-                    match result {
-                        Ok(()) => println!("Sent sucessfully!"),
-                        Err(e) => user_interface::handle_invalid_input(e),
+                    request_handler::Request  {
+                        body : command_message.get_request(), 
+                        server_addr : command_message.server_ip.to_string()
                     }
-
                 },
 
                 commands::CommandType::RegisterAsUser(user_info) => {
-                    let result = commands::register_as_user_at_server(user_info).await;
-                    match result {
-                        Ok(()) => println!("Registered sucessfully!"),
-                        Err(e) => user_interface::handle_invalid_input(e),
+                    request_handler::Request {
+                        body : user_info.get_request(), 
+                        server_addr : user_info.server_ip.to_string()
                     }
                 }
                 
@@ -30,12 +31,15 @@ pub fn get_input_thread() -> tokio::task::JoinHandle<()> {
                     break;
                 }
                 _ => {
-                    println!("Please enter a proper command")
-                    
+                    println!("Please enter a proper command");
+                    continue;
                 }
-            }
-
+            };
             println!();
+
+            if let Err(e) = sender_channel.send(cmd).await {
+                eprintln!("[Sync Sender] Send error: {:?}", e);
+            }
         }
     })
 }
@@ -68,8 +72,8 @@ fn parse_command(fields : Vec<&str>) -> commands::CommandType<'_> {
 /// # Input Usage
 /// - `send {message} to {username} using {server_ip}`
 /// - `QUIT`
-pub fn get_command<'a>(input : &mut String) -> commands::CommandType<'_> {
-    write_input("Enter: ", input);
+pub async fn get_command<'a>(input : &'a mut String, stdout : &mut tokio::io::Stdout) -> commands::CommandType<'a> {
+    write_input(stdout, "Enter: ", input,).await;
 
     let fields : Vec<&str> = input.trim()
         .split_whitespace()
@@ -93,8 +97,8 @@ pub fn handle_invalid_input(error : std::io::Error) {
 
 
 /// Writes user input to a mutable string, taking in a prompt 
-pub fn write_input(prompt : &str, result : &mut String) {
-    print!("{prompt}");
-    io::stdout().flush().expect("flush failed");
-    io::stdin().read_line(result).expect("input failed");
+pub async fn write_input(stdout : &mut tokio::io::Stdout, prompt : &str, result : &mut String) {
+    stdout.write(prompt.as_bytes()).await;
+    stdout.flush().await;
+    tokio::io::BufReader::new(tokio::io::stdin()).read_line(result).await;
 }
