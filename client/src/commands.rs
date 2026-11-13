@@ -1,30 +1,29 @@
 /// Contains information needed to route a message through a server
 pub struct SendCommand<'a> {
-    pub message : &'a str,
-    pub username : &'a str,
-    pub server_ip : &'a str
+    pub message: &'a str,
+    pub username: &'a str,
+    pub server_ip: &'a str,
 }
 
 impl SendCommand<'_> {
-    pub fn get_request(self : &Self) -> String {
+    pub fn get_request(self: &Self) -> String {
         format!("SEND\n{}\n\"{}\"\n\n", self.username, self.message)
     }
 }
 
 /// Contains information needed to register as a user at a server
-pub struct RegisterCommand<'a> { 
-    pub username : &'a str,
-    pub server_ip : &'a str
+pub struct RegisterCommand<'a> {
+    pub username: &'a str,
+    pub server_ip: &'a str,
 }
 
 impl RegisterCommand<'_> {
-    pub fn get_request(self : &Self) -> String {
+    pub fn get_request(self: &Self) -> String {
         format!("REGISTER\n{}\n\n", self.username)
     }
 }
 
-
-/// Describes the possible commands that a user can input 
+/// Describes the possible commands that a user can input
 pub enum CommandType<'a> {
     SendToUserUsingServer(SendCommand<'a>),
     OpenPersistentServerConnection, // client-side persistent
@@ -34,9 +33,8 @@ pub enum CommandType<'a> {
     RegisterAsUser(RegisterCommand<'a>),
     AnnounceAsUser,
     Quit,
-    Unknown
+    Unknown,
 }
-
 
 /// Quits
 pub fn quit() -> std::io::Result<()> {

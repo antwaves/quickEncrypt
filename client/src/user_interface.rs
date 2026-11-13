@@ -1,31 +1,35 @@
-use crate::{commands::{self, quit}, request_handler, user_interface};
+use crate::{
+    commands::{self, quit},
+    request_handler, user_interface,
+};
 use fibre::spsc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 
 /// Returns a handle to an input thread, which parses user input and sends it to a websocket thread
-pub fn get_input_thread(mut sender_channel : spsc::BoundedAsyncSender<request_handler::Request>) -> tokio::task::JoinHandle<()> {
+pub fn get_input_thread(
+    mut sender_channel: spsc::BoundedAsyncSender<request_handler::Request>,
+) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut stdout = tokio::io::stdout();
+        let mut stdin = tokio::io::BufReader::new(tokio::io::stdin());
 
         loop {
             let mut input = String::new();
 
             // this is left overly complicated to allow for it to be expanded on in the future
-            let cmd = match user_interface::get_command(&mut input, &mut stdout).await {
+            let cmd = match user_interface::get_command(&mut input, &mut stdout, &mut stdin).await {
                 commands::CommandType::SendToUserUsingServer(command_message) => {
-                    request_handler::Request  {
-                        body : command_message.get_request(), 
-                        server_addr : command_message.server_ip.to_string()
-                    }
-                },
-
-                commands::CommandType::RegisterAsUser(user_info) => {
                     request_handler::Request {
-                        body : user_info.get_request(), 
-                        server_addr : user_info.server_ip.to_string()
+                        body: command_message.get_request(),
+                        server_addr: command_message.server_ip.to_string(),
                     }
                 }
-                
+
+                commands::CommandType::RegisterAsUser(user_info) => request_handler::Request {
+                    body: user_info.get_request(),
+                    server_addr: user_info.server_ip.to_string(),
+                },
+
                 commands::CommandType::Quit => {
                     let _ = quit();
                     break;
@@ -45,60 +49,76 @@ pub fn get_input_thread(mut sender_channel : spsc::BoundedAsyncSender<request_ha
 }
 
 /// Parses a vector of command fields and returns a command enum. See [`crate::commands::CommandType`]
-fn parse_command(fields : Vec<&str>) -> commands::CommandType<'_> {
+fn parse_command(fields: Vec<&str>) -> commands::CommandType<'_> {
     match fields.as_slice() {
         ["send", message, "to", username, "using", server_ip] => {
-            commands::CommandType::SendToUserUsingServer(
-                commands::SendCommand {message, username,server_ip}
-            )
-        },
+            commands::CommandType::SendToUserUsingServer(commands::SendCommand {
+                message,
+                username,
+                server_ip,
+            })
+        }
         ["register", "as", username, "at", server_ip] => {
-            commands::CommandType::RegisterAsUser(
-                commands::RegisterCommand { username, server_ip }
-            )
-        },
-        ["QUIT"] => {
-            commands::CommandType::Quit
-        },
-        _ => {
-            commands::CommandType::Unknown
-            }
+            commands::CommandType::RegisterAsUser(commands::RegisterCommand {
+                username,
+                server_ip,
+            })
+        }
+        ["QUIT"] => commands::CommandType::Quit,
+        _ => commands::CommandType::Unknown,
     }
 }
 
 /// Gets a command from the user, and parses it into a `CommandType`.
 /// See [`crate::commands::CommandType`]
-/// 
+///
 /// # Input Usage
 /// - `send {message} to {username} using {server_ip}`
 /// - `QUIT`
-pub async fn get_command<'a>(input : &'a mut String, stdout : &mut tokio::io::Stdout) -> commands::CommandType<'a> {
-    write_input(stdout, "Enter: ", input,).await;
+pub async fn get_command<'a>(
+    input: &'a mut String,
+    stdout: &mut tokio::io::Stdout,
+    stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
+) -> commands::CommandType<'a> {
+    write_input_to_buffer(stdout, stdin, "Enter: ", input).await;
 
-    let fields : Vec<&str> = input.trim()
-        .split_whitespace()
-        .collect();
+    let fields: Vec<&str> = input.trim().split_whitespace().collect();
 
     parse_command(fields)
 }
 
 /// Handles any invalid input given by the user
-pub fn handle_invalid_input(error : std::io::Error) {
+pub fn handle_invalid_input(error: std::io::Error) {
     // this should do more later on
 
     match error.kind() {
         std::io::ErrorKind::InvalidInput => {
-            eprintln!("Error: Invalid socket adress (Invalid Input). An invalid IP adress was given.");
+            eprintln!(
+                "Error: Invalid socket adress (Invalid Input). An invalid IP adress was given."
+            );
             eprint!("Full Error: {error:?}")
-        },
-        _ => eprintln!("Error of kind {}: {}", error.kind(), error)
+        }
+        _ => eprintln!("Error of kind {}: {}", error.kind(), error),
     }
 }
 
-
-/// Writes user input to a mutable string, taking in a prompt 
-pub async fn write_input(stdout : &mut tokio::io::Stdout, prompt : &str, result : &mut String) {
-    stdout.write(prompt.as_bytes()).await;
-    stdout.flush().await;
-    tokio::io::BufReader::new(tokio::io::stdin()).read_line(result).await;
+/// Writes user input to a mutable string, taking in a prompt and an async stdout
+pub async fn write_input_to_buffer(
+    stdout: &mut tokio::io::Stdout,
+    stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
+    prompt: &str,
+    buffer: &mut String,
+) {
+    stdout
+        .write(prompt.as_bytes())
+        .await
+        .expect("Failed write while giving input prompt!");
+    stdout
+        .flush()
+        .await
+        .expect("Failed flush while getting input");
+    stdin
+        .read_line(buffer)
+        .await
+        .expect("Failed to recieve input");
 }

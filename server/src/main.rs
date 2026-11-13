@@ -1,4 +1,4 @@
-use tokio::{io, signal, task::JoinSet, net::TcpListener};
+use tokio::{io, net::TcpListener, signal, task::JoinSet};
 use tokio_tungstenite::accept_async;
 
 use server::stream;
@@ -30,9 +30,7 @@ async fn main() -> io::Result<()> {
             }
         }
     }
-    
+
     while tasks.join_next().await.is_some() {}
     Ok(())
-
-        
 }
