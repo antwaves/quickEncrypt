@@ -16,18 +16,12 @@ impl Message<'_> {
     }
 }
 
-/// Contains any information needed to register / update a user
-#[derive(Debug)]
-pub struct UserInfo<'a> {
-    pub username: &'a str,
-    pub sock_addr: &'a std::net::SocketAddr,
-}
 
 /// Describes actions the server can take in response to a client's request.
 #[derive(Debug)]
 pub enum Action<'a> {
-    RegisterUser(UserInfo<'a>),
-    UpdateUser(UserInfo<'a>),
+    RegisterUser(&'a str),
+    UpdateUser(&'a str),
     SendMessageToUser(Message<'a>),
     Error(ServerErrors),
     None,
@@ -43,14 +37,10 @@ pub enum ServerErrors {
 /// Parses a client's request, and takes an action in response
 pub fn get_action_from_request<'a>(
     buffer: &'a Vec<&'a str>,
-    sock_addr: &'a std::net::SocketAddr,
 ) -> Action<'a> {
     match buffer.as_slice() {
         ["SEND", user, message] => Action::SendMessageToUser(Message { user, message }),
-        ["REGISTER", username] => Action::RegisterUser(UserInfo {
-            username: *username,
-            sock_addr,
-        }),
+        ["REGISTER", username] => Action::RegisterUser(*username),
         _ => Action::None,
     }
 }

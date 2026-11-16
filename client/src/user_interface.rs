@@ -81,9 +81,7 @@ pub async fn get_command<'a>(
     stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
 ) -> commands::CommandType<'a> {
     write_input_to_buffer(stdout, stdin, "Enter: ", input).await;
-
     let fields: Vec<&str> = input.trim().split_whitespace().collect();
-
     parse_command(fields)
 }
 

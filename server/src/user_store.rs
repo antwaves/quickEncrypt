@@ -1,38 +1,32 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use crate::request;
-
 /// the store of user information minimally needed to route requests
 #[derive(Debug, Clone)]
-pub struct UserStore {
+pub struct UserStore{
     // should eventually become a database
-    users: Arc<std::sync::Mutex<HashMap<String, String>>>,
+    users: Arc<std::sync::Mutex<HashMap<String, Arc<tokio::sync::mpsc::Sender<String>>>>>
 }
 
-impl UserStore {
+impl UserStore{
     pub fn new() -> Self {
         Self {
-            users: Arc::new(Mutex::new(HashMap::<String, String>::new())),
+            users: Arc::new(Mutex::new(HashMap::<String, Arc<tokio::sync::mpsc::Sender<String>>>::new())),
         }
     }
 
-    pub fn register_user(self: &Self, user_info: request::UserInfo) -> Result<(), String> {
+    pub fn register_user(self: Self, username: &str, message_sender : &tokio::sync::mpsc::Sender<String>) -> Result<(), String> {
         let mut user_map = self.users.lock().unwrap();
         user_map.insert(
-            user_info.username.to_string(),
-            user_info.sock_addr.to_string(),
+            username.to_string(),
+            Arc::new(message_sender.clone())
         );
-        println!(
-            "Registered {} as {}",
-            user_info.sock_addr.to_string(),
-            user_info.username
-        );
+        println!("Connected message sender to {username}");
         println!("{:?}", user_map);
         Ok(())
     }
 
-    pub fn get_user_socket(self: &Self, username: &str) -> Option<String> {
+    pub async fn get_user_channel(self: &Self, username: &str) -> Option<Arc<tokio::sync::mpsc::Sender<String>>> {
         let user_map = self.users.lock().unwrap();
         user_map.get(username).cloned()
     }

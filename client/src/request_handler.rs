@@ -12,7 +12,7 @@ pub struct Request {
     pub server_addr: String,
 }
 
-/// Returns the connect thread, which will run a websocket in the background that will wait for messages from the input thread, and send them
+/// Returns the connect thread, which does the websocket thing
 pub fn get_connect_thread(
     mut consumer_channel: spsc::BoundedAsyncReceiver<Request>,
 ) -> tokio::task::JoinHandle<()> {
