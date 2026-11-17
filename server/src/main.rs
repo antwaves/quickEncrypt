@@ -4,10 +4,8 @@ use tokio::{io, net::TcpListener, signal, task::JoinSet};
 use tokio_tungstenite::accept_async;
 use tokio_tungstenite::tungstenite::Message;
 
-
 use server::stream;
 use server::user_store;
-
 
 // from oida.dev/rust-tokio-guide/getting-started/
 #[tokio::main]
@@ -31,15 +29,21 @@ async fn main() -> io::Result<()> {
                         return Err(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "Handshake failed"));
                     };
                     let (mut sink, mut source) = ws.split();
-                    
-                    
-                    if let Some(Err(e)) = stream::respond_to_stream(&mut source, user_store_copy.clone(), &producer).await {
-                        println!("\nERRORRRRR: {e:?}");
-                    }
 
-                    
+
+                    loop {
+                        tokio::select! {
+                            Some(Ok(_)) = stream::action_from_stream(&mut source, user_store_copy.clone(), &producer) => (),
+                            Some(item) = consumer.recv() => {
+                                println!("{item:?}");
+                            }
+                            _ = signal::ctrl_c() => {
+                                eprint!("shutting down, draining");
+                                break;
+                            }
+                        }
+                    }
                     return Ok(())
-                    
                 });
 
             },

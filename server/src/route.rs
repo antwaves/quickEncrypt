@@ -21,11 +21,12 @@ pub async fn route_msg<'a>(msg: Message<'_>, user_store: &UserStore) -> std::io:
         None => todo!(),
     };
 
-
     Ok(())
 }
 
-async fn resolve_user<'a>(user_store: &UserStore, username: &str) -> Option<Arc<tokio::sync::mpsc::Sender<String>>> {
+async fn resolve_user<'a>(
+    user_store: &UserStore,
+    username: &str,
+) -> Option<Arc<tokio::sync::mpsc::Sender<String>>> {
     user_store.get_user_channel(username).await
 }
-

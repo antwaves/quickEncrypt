@@ -5,18 +5,16 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{self, WebSocketStream};
 
-
 use crate::request;
 use crate::route;
 use crate::user_store;
 
 /// takes a stream, reads it, and runs the necessary action based on the request
-pub async fn respond_to_stream(
-    source : &mut SplitStream<WebSocketStream<TcpStream>>,
+pub async fn action_from_stream(
+    source: &mut SplitStream<WebSocketStream<TcpStream>>,
     user_store: user_store::UserStore,
     producer_channel: &tokio::sync::mpsc::Sender<String>,
-) -> Option<std::io::Result<()>>
-{
+) -> Option<std::io::Result<()>> {
     let buffer = match read_stream(source).await {
         Some(Ok(vec)) => vec,
         Some(Err(e)) => return Some(Err(std::io::Error::new(std::io::ErrorKind::InvalidData, e))),
@@ -50,20 +48,18 @@ async fn read_stream(
             Ok(Message::Text(text)) => {
                 let lines = text.trim().lines().map(String::from).collect();
                 println!("{lines:?}");
-                return Some(Ok(lines))
-            },
+                return Some(Ok(lines));
+            }
             Ok(Message::Close(_)) => {
                 println!("closed!");
-                return None
-            },
+                return None;
+            }
             Ok(_) => continue,
-            Err(e) => 
-            {
+            Err(e) => {
                 println!("Err  : {e:?}");
-                return Some(Err(e))
-            },
+                return Some(Err(e));
+            }
         }
-    
     }
     None
 }

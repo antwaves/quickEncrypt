@@ -16,7 +16,6 @@ impl Message<'_> {
     }
 }
 
-
 /// Describes actions the server can take in response to a client's request.
 #[derive(Debug)]
 pub enum Action<'a> {
@@ -35,9 +34,7 @@ pub enum ServerErrors {
 }
 
 /// Parses a client's request, and takes an action in response
-pub fn get_action_from_request<'a>(
-    buffer: &'a Vec<&'a str>,
-) -> Action<'a> {
+pub fn get_action_from_request<'a>(buffer: &'a Vec<&'a str>) -> Action<'a> {
     match buffer.as_slice() {
         ["SEND", user, message] => Action::SendMessageToUser(Message { user, message }),
         ["REGISTER", username] => Action::RegisterUser(*username),
