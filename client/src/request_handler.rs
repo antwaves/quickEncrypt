@@ -39,6 +39,12 @@ pub fn get_connect_thread(
                     if let Err(e) = sink.send(Message::text(request_info.body)).await {
                         eprintln!("send failed: {e}")
                     }
+
+                    while let Some(Ok(msg)) = source.next().await {
+                        eprintln!("received: {msg}");
+                    }
+                    
+                    eprintln!("disconnected, reconnecting...");
                 }
                 Err(e) => eprintln!("connect failed: {e}"),
             }

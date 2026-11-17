@@ -23,12 +23,8 @@ pub async fn respond_to_stream(
         None => return None,
     };
 
-    println!("{:?}", buffer);
-
     let buf_as_vec: &Vec<&str> = &(buffer.iter().map(|s| s.as_str()).collect());
     let a = request::get_action_from_request(buf_as_vec);
-
-    println!("BUFFER: {buf_as_vec:?}\nACTION: {a:?}");
 
     match a {
         request::Action::SendMessageToUser(message_info) => {
@@ -42,7 +38,7 @@ pub async fn respond_to_stream(
         _ => (),
     }
 
-    None
+    Some(Ok(()))
 }
 
 /// Takes a buffer string, consumes a socket stream and returns the buffer as a split vector
@@ -61,7 +57,11 @@ async fn read_stream(
                 return None
             },
             Ok(_) => continue,
-            Err(e) => return Some(Err(e)),
+            Err(e) => 
+            {
+                println!("Err  : {e:?}");
+                return Some(Err(e))
+            },
         }
     
     }

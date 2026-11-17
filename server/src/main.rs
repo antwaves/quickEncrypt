@@ -18,7 +18,6 @@ async fn main() -> io::Result<()> {
     //let mut sender_tasks = JoinSet::new();
 
     loop {
-
         tokio::select! {
             Ok((stream, _)) = listener.accept() => {
                 let user_store_copy = user_store.clone();
@@ -32,31 +31,13 @@ async fn main() -> io::Result<()> {
                         return Err(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "Handshake failed"));
                     };
                     let (mut sink, mut source) = ws.split();
-
-                    // sender_tasks.spawn(async move {
-                    //     loop {
-                    //         tokio::select! {
-                    //             Some(recv) = consumer.recv() => {
-                    //                 sink.send(Message::text(recv)).await;
-                    //             }
-                    //             _ = signal::ctrl_c() => {
-                    //                 eprint!("shutting down, draining");
-                    //                 break;
-                    //             }
-                    //         }
-                    //     }
-                        
-                    //     Ok(())
-                    // });
-
-                    loop {
-                        if let Some(Err(e)) = stream::respond_to_stream(&mut source, user_store_copy.clone(), &producer).await {
-                            println!("AA {e:?}");
-                            break
-                        }
+                    
+                    
+                    if let Some(Err(e)) = stream::respond_to_stream(&mut source, user_store_copy.clone(), &producer).await {
+                        println!("\nERRORRRRR: {e:?}");
                     }
-                    println!("New!");
 
+                    
                     return Ok(())
                     
                 });

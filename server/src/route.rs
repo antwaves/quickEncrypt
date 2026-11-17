@@ -12,7 +12,6 @@ use crate::user_store::UserStore;
 
 // to-do : docs and proper error handling
 pub async fn route_msg<'a>(msg: Message<'_>, user_store: &UserStore) -> std::io::Result<()> {
-
     let message = format!("SEND\n{}\n{}\n\n", msg.user, msg.message);
     let channel = match resolve_user(user_store, msg.user).await {
         Some(channel) => {
