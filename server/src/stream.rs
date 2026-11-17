@@ -15,11 +15,12 @@ pub async fn respond_to_stream(
     source : &mut SplitStream<WebSocketStream<TcpStream>>,
     user_store: user_store::UserStore,
     producer_channel: &tokio::sync::mpsc::Sender<String>,
-) -> std::io::Result<()> 
+) -> Option<std::io::Result<()>>
 {
     let buffer = match read_stream(source).await {
-        Ok(vec) => vec,
-        Err(e) => return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, e)),
+        Some(Ok(vec)) => vec,
+        Some(Err(e)) => return Some(Err(std::io::Error::new(std::io::ErrorKind::InvalidData, e))),
+        None => return None,
     };
 
     println!("{:?}", buffer);
@@ -41,21 +42,28 @@ pub async fn respond_to_stream(
         _ => (),
     }
 
-    Ok(())
+    None
 }
 
 /// Takes a buffer string, consumes a socket stream and returns the buffer as a split vector
 async fn read_stream(
     source: &mut SplitStream<WebSocketStream<tokio::net::TcpStream>>,
-) -> Result<Vec<String>, std::str::Utf8Error> {
-    let mut out_buf = Vec::new();
-
-    while let Some(Ok(msg)) = source.next().await {
-        if let Message::Text(text) = msg {
-            let raw_text = str::from_utf8(text.as_bytes())?;
-            out_buf.extend(raw_text.trim().lines().map(String::from))
+) -> Option<Result<Vec<String>, tokio_tungstenite::tungstenite::Error>> {
+    while let Some(result) = source.next().await {
+        match result {
+            Ok(Message::Text(text)) => {
+                let lines = text.trim().lines().map(String::from).collect();
+                println!("{lines:?}");
+                return Some(Ok(lines))
+            },
+            Ok(Message::Close(_)) => {
+                println!("closed!");
+                return None
+            },
+            Ok(_) => continue,
+            Err(e) => return Some(Err(e)),
         }
+    
     }
-
-    Ok(out_buf)
+    None
 }

@@ -33,7 +33,7 @@ pub fn get_connect_thread(
             match connect_async(server_addr).await {
                 Ok((ws, _)) => {
                     delay = Duration::from_secs(1);
-                    let (mut sink, mut _source) = ws.split();
+                    let (mut sink, mut source) = ws.split();
                     println!("Sending {}", request_info.body);
 
                     if let Err(e) = sink.send(Message::text(request_info.body)).await {
