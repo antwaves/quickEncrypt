@@ -9,7 +9,7 @@ pub struct Message<'a> {
 impl Message<'_> {
     /// Returns a version of the message without surrounding quotes
     /// (the quotes are there in the first place to prevent accidental trimming)
-    pub fn without_quotes(self: &Self) -> &str {
+    pub fn without_quotes(&self) -> &str {
         let mut chars = self.message.chars();
         chars.next();
         chars.next_back();
@@ -38,7 +38,7 @@ pub enum ServerErrors {
 pub fn get_action_from_request<'a>(buffer: &'a Vec<&'a str>) -> Action<'a> {
     match buffer.as_slice() {
         ["SEND", recv_user, message, "FROM", send_user] => Action::SendMessageToUser(Message { recv_user, message, send_user }),
-        ["REGISTER", username] => Action::RegisterUser(*username),
+        ["REGISTER", username] => Action::RegisterUser(username),
         _ => Action::None,
     }
 }

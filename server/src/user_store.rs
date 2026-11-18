@@ -19,7 +19,7 @@ impl UserStore {
     }
 
     pub fn register_user(
-        self: Self,
+        self,
         username: &str,
         message_sender: &tokio::sync::mpsc::Sender<String>,
     ) -> Result<(), String> {
@@ -31,10 +31,16 @@ impl UserStore {
     }
 
     pub async fn get_user_channel(
-        self: &Self,
+        &self,
         username: &str,
     ) -> Option<Arc<tokio::sync::mpsc::Sender<String>>> {
         let user_map = self.users.lock().unwrap();
         user_map.get(username).cloned()
+    }
+}
+
+impl Default for UserStore {
+    fn default() -> Self {
+         Self::new()
     }
 }

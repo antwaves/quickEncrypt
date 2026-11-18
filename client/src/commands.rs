@@ -7,7 +7,7 @@ pub struct SendCommand<'a> {
 }
 
 impl SendCommand<'_> {
-    pub fn get_request(self: &Self) -> String {
+    pub fn get_request(&self) -> String {
         format!("SEND\n{}\n\"{}\"\nFROM\n{}\n\n", self.recv_username, self.message, self.send_username)
     }
 }
@@ -19,7 +19,7 @@ pub struct RegisterCommand<'a> {
 }
 
 impl RegisterCommand<'_> {
-    pub fn get_request(self: &Self) -> String {
+    pub fn get_request(&self) -> String {
         format!("REGISTER\n{}\n\n", self.username)
     }
 }

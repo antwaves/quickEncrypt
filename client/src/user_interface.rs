@@ -82,7 +82,7 @@ pub async fn get_command<'a>(
     stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
 ) -> commands::CommandType<'a> {
     write_input_to_buffer(stdout, stdin, "Enter: ", input).await;
-    let fields: Vec<&str> = input.trim().split_whitespace().collect();
+    let fields: Vec<&str> = input.split_whitespace().collect();
     parse_command(fields)
 }
 
@@ -109,7 +109,7 @@ pub async fn write_input_to_buffer(
     buffer: &mut String,
 ) {
     stdout
-        .write(prompt.as_bytes())
+        .write_all(prompt.as_bytes())
         .await
         .expect("Failed write while giving input prompt!");
     stdout
