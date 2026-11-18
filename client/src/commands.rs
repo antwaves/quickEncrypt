@@ -1,13 +1,14 @@
 /// Contains information needed to route a message through a server
 pub struct SendCommand<'a> {
     pub message: &'a str,
-    pub username: &'a str,
+    pub send_username: &'a str,
+    pub recv_username: &'a str,
     pub server_ip: &'a str,
 }
 
 impl SendCommand<'_> {
     pub fn get_request(self: &Self) -> String {
-        format!("SEND\n{}\n\"{}\"\n\n", self.username, self.message)
+        format!("SEND\n{}\n\"{}\"\nFROM\n{}\n\n", self.recv_username, self.message, self.send_username)
     }
 }
 

@@ -1,8 +1,9 @@
 /// Contains any information needed to route a request
 #[derive(Debug)]
 pub struct Message<'a> {
-    pub user: &'a str,
+    pub recv_user: &'a str,
     pub message: &'a str,
+    pub send_user: &'a str
 }
 
 impl Message<'_> {
@@ -36,7 +37,7 @@ pub enum ServerErrors {
 /// Parses a client's request, and takes an action in response
 pub fn get_action_from_request<'a>(buffer: &'a Vec<&'a str>) -> Action<'a> {
     match buffer.as_slice() {
-        ["SEND", user, message] => Action::SendMessageToUser(Message { user, message }),
+        ["SEND", recv_user, message, "FROM", send_user] => Action::SendMessageToUser(Message { recv_user, message, send_user }),
         ["REGISTER", username] => Action::RegisterUser(*username),
         _ => Action::None,
     }

@@ -51,11 +51,12 @@ pub fn get_input_thread(
 /// Parses a vector of command fields and returns a command enum. See [`crate::commands::CommandType`]
 fn parse_command(fields: Vec<&str>) -> commands::CommandType<'_> {
     match fields.as_slice() {
-        ["send", message, "to", username, "using", server_ip] => {
+        ["send", message, "to", recv_username, "as", send_username, "using", server_ip] => {
             commands::CommandType::SendToUserUsingServer(commands::SendCommand {
                 message,
-                username,
+                recv_username,
                 server_ip,
+                send_username
             })
         }
         ["register", "as", username, "at", server_ip] => {
