@@ -22,8 +22,7 @@ async fn main() -> io::Result<()> {
 
                 tasks.spawn (async move {
                     println!("new!");
-                    let (mut producer, mut consumer) = tokio::sync::mpsc::channel(5);
-
+                    let (producer, mut consumer) = tokio::sync::mpsc::channel(5);
                     let Ok(ws) = accept_async(stream).await else {
                         println!("Failed to upgrade!");
                         return Err(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "Handshake failed"));
@@ -34,9 +33,13 @@ async fn main() -> io::Result<()> {
                     loop {
                         tokio::select! {
                             Some(Ok(_)) = stream::action_from_stream(&mut source, user_store_copy.clone(), &producer) => (),
+                            
                             Some(item) = consumer.recv() => {
-                                println!("{item:?}");
+                                println!("ITEM:: {item:?}");
+
+                                let res = sink.send(Message::text(item)).await;
                             }
+
                             _ = signal::ctrl_c() => {
                                 eprint!("shutting down, draining");
                                 break;
