@@ -41,6 +41,6 @@ impl UserStore {
 
 impl Default for UserStore {
     fn default() -> Self {
-         Self::new()
+        Self::new()
     }
 }

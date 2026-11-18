@@ -13,7 +13,8 @@ pub struct Request {
 pub fn get_connect_thread(
     mut consumer_channel: spsc::BoundedAsyncReceiver<Request>,
 ) -> tokio::task::JoinHandle<()> {
-    tokio::spawn(async move { // todo, graceful shutdowns
+    tokio::spawn(async move {
+        // todo, graceful shutdowns
         loop {
             let mut reconnects = 0;
             let mut last_recieved_item = match consumer_channel.recv().await {
@@ -24,7 +25,7 @@ pub fn get_connect_thread(
                 }
             };
 
-            'connect : loop {
+            'connect: loop {
                 if reconnects >= 5 {
                     break 'connect;
                 }
@@ -32,7 +33,7 @@ pub fn get_connect_thread(
                 println!("Connecting!!!");
                 let current_server_addr = resolve_server(&last_recieved_item.server_addr);
                 let req_body = &last_recieved_item.body;
-                let connection = connect_async(&current_server_addr).await; 
+                let connection = connect_async(&current_server_addr).await;
 
                 match connection {
                     Ok((ws, _)) => {
@@ -45,7 +46,7 @@ pub fn get_connect_thread(
                             reconnects = 0;
                         }
 
-                        'listen : loop {
+                        'listen: loop {
                             tokio::select! {
                                 msg = source.next() => {
                                     match msg {
@@ -63,7 +64,7 @@ pub fn get_connect_thread(
                                     }
                                 }
 
-                                Ok(cmd) = consumer_channel.recv() => {       
+                                Ok(cmd) = consumer_channel.recv() => {
                                     last_recieved_item = cmd.clone();
                                     let cmd_server_addr = resolve_server(&cmd.server_addr);
                                     if cmd_server_addr != current_server_addr {
@@ -91,10 +92,10 @@ pub fn get_connect_thread(
                     Err(e) => {
                         eprintln!("connect failed: {e}");
                         reconnects += 1;
-                    },
-                }        
+                    }
+                }
             }
-    }
+        }
     })
 }
 

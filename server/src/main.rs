@@ -29,11 +29,10 @@ async fn main() -> io::Result<()> {
                     };
                     let (mut sink, mut source) = ws.split();
 
-
                     loop {
                         tokio::select! {
                             Some(Ok(_)) = stream::action_from_stream(&mut source, user_store_copy.clone(), &producer) => (),
-                            
+
                             Some(item) = consumer.recv() => {
                                 println!("ITEM:: {item:?}");
                                 let _res = sink.send(Message::text(item)).await;

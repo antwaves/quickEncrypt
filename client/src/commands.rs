@@ -8,7 +8,10 @@ pub struct SendCommand<'a> {
 
 impl SendCommand<'_> {
     pub fn get_request(&self) -> String {
-        format!("SEND\n{}\n\"{}\"\nFROM\n{}\n\n", self.recv_username, self.message, self.send_username)
+        format!(
+            "SEND\n{}\n\"{}\"\nFROM\n{}\n\n",
+            self.recv_username, self.message, self.send_username
+        )
     }
 }
 

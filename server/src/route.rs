@@ -1,10 +1,3 @@
-// use tokio::io::AsyncWriteExt;
-// use tokio::net::TcpStream;
-
-// use tokio_tungstenite::tungstenite;
-
-// use futures_util::{SinkExt, stream::SplitSink}
-
 use std::sync::Arc;
 
 use crate::request::Message;
@@ -12,7 +5,10 @@ use crate::user_store::UserStore;
 
 // to-do : docs and proper error handling and user sender validation
 pub async fn route_msg(msg: Message<'_>, user_store: &UserStore) -> std::io::Result<()> {
-    let message = format!("SEND\n{}\n{}\nFROM\n{}\n", msg.recv_user, msg.message, msg.send_user);
+    let message = format!(
+        "SEND\n{}\n{}\nFROM\n{}\n",
+        msg.recv_user, msg.message, msg.send_user
+    );
     match resolve_user(user_store, msg.recv_user).await {
         Some(channel) => {
             println!("Sent {message}");
