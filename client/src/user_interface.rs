@@ -1,3 +1,6 @@
+//! # User Interface
+//! This module handles taking in and parsing user input
+
 use crate::{
     commands::{self, quit},
     request_handler, user_interface,
@@ -21,13 +24,13 @@ pub fn get_input_thread(
                 commands::CommandType::SendToUserUsingServer(command_message) => {
                     request_handler::Request {
                         body: command_message.get_request(),
-                        server_addr: command_message.server_ip.to_string(),
+                        server_addr: command_message.server_uri.to_string(),
                     }
                 }
 
                 commands::CommandType::RegisterAsUser(user_info) => request_handler::Request {
                     body: user_info.get_request(),
-                    server_addr: user_info.server_ip.to_string(),
+                    server_addr: user_info.server_uri.to_string(),
                 },
 
                 commands::CommandType::Quit => {
@@ -48,6 +51,23 @@ pub fn get_input_thread(
     })
 }
 
+/// Gets a command from the user, and parses it into a `CommandType`.
+/// See [`crate::commands::CommandType`]
+///
+/// # Input Usage
+/// - `send {message} to {reciever_username} as {sender_username} using {server_ur}`
+/// - `register as {username} at server`
+/// - `QUIT`
+pub async fn get_command<'a>(
+    input: &'a mut String,
+    stdout: &mut tokio::io::Stdout,
+    stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
+) -> commands::CommandType<'a> {
+    write_input_to_buffer(stdout, stdin, "Enter: ", input).await;
+    let fields: Vec<&str> = input.split_whitespace().collect();
+    parse_command(fields)
+}
+
 /// Parses a vector of command fields and returns a command enum. See [`crate::commands::CommandType`]
 fn parse_command(fields: Vec<&str>) -> commands::CommandType<'_> {
     match fields.as_slice() {
@@ -59,38 +79,22 @@ fn parse_command(fields: Vec<&str>) -> commands::CommandType<'_> {
             "as",
             send_username,
             "using",
-            server_ip,
+            server_uri,
         ] => commands::CommandType::SendToUserUsingServer(commands::SendCommand {
             message,
             recv_username,
-            server_ip,
+            server_uri,
             send_username,
         }),
-        ["register", "as", username, "at", server_ip] => {
+        ["register", "as", username, "at", server_uri] => {
             commands::CommandType::RegisterAsUser(commands::RegisterCommand {
                 username,
-                server_ip,
+                server_uri,
             })
         }
         ["QUIT"] => commands::CommandType::Quit,
         _ => commands::CommandType::Unknown,
     }
-}
-
-/// Gets a command from the user, and parses it into a `CommandType`.
-/// See [`crate::commands::CommandType`]
-///
-/// # Input Usage
-/// - `send {message} to {username} using {server_ip}`
-/// - `QUIT`
-pub async fn get_command<'a>(
-    input: &'a mut String,
-    stdout: &mut tokio::io::Stdout,
-    stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
-) -> commands::CommandType<'a> {
-    write_input_to_buffer(stdout, stdin, "Enter: ", input).await;
-    let fields: Vec<&str> = input.split_whitespace().collect();
-    parse_command(fields)
 }
 
 /// Handles any invalid input given by the user

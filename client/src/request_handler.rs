@@ -1,3 +1,6 @@
+//! # Websocket Connection Handler
+//! This module handles connecting to a websocket server. It recieves messages from [`crate::commands`]
+
 use fibre::spsc;
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::connect_async;

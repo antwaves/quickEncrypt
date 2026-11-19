@@ -1,9 +1,22 @@
-/// Contains information needed to route a message through a server
+//! # User Commands
+//! This module contains definitions for user commands and their associated data. It is used by user_interface.rs
+
+/// Contains information needed to route a message through a server. Used in user_interface.rs
+/// ```
+/// use client::commands::SendCommand;
+/// 
+/// let message = "Hey!";
+/// let (send_username, recv_username = ("bob", "alice"); // send_username is the sender of the message, recv_username is the reciever
+/// let server_ip = "ws://localhost:8001";
+/// let data = SendCommand { message, send_username, recv_username, server_ip };
+/// 
+/// assert_eq!(data.get_request(), "SEND\nalice\n\"Hey!\"\nFROM\nbob\n\n");
+/// ``````
 pub struct SendCommand<'a> {
     pub message: &'a str,
     pub send_username: &'a str,
     pub recv_username: &'a str,
-    pub server_ip: &'a str,
+    pub server_uri: &'a str,
 }
 
 impl SendCommand<'_> {
@@ -15,10 +28,19 @@ impl SendCommand<'_> {
     }
 }
 
-/// Contains information needed to register as a user at a server
+/// Contains information needed to register as a user at a server. Used in user_interface.rs
+/// /// ```
+/// use client::commands::RegisterCommand;
+/// 
+/// let username = "bob";
+/// let server_ip = "ws://localhost:8001";
+/// let data = RegisterCommand { username, server_ip };
+/// 
+/// assert_eq!(data.get_request(), "SEND\nalice\n\"Hey!\"\nFROM\nbob\n\n");
+/// ```
 pub struct RegisterCommand<'a> {
     pub username: &'a str,
-    pub server_ip: &'a str,
+    pub server_uri: &'a str,
 }
 
 impl RegisterCommand<'_> {
