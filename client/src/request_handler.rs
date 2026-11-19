@@ -1,15 +1,25 @@
 //! # Websocket Connection Handler
-//! This module handles connecting to a websocket server. It recieves messages from [`crate::commands`]
+//! This module handles connecting to a websocket server. It recieves messages from [`crate::user_interface`]
 
 use fibre::spsc;
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::{Error, Message};
 
+/// Contains a request and the server to send it to
+/// 
+/// Usage
+/// ```
+/// let req = Request {"REGISTER\nalice\n\n", "ws://localhost:8001"};
+/// ```
 #[derive(Debug, Clone)]
 pub struct Request {
+    /// Request body
     pub body: String,
-    pub server_addr: String,
+    /// Server uri
+    /// 
+    /// Should include protocol, the hostname, and the port
+    pub server_uri: String,
 }
 
 /// Returns the connect thread, which consumes messages from the input thread, and connects to a websocket server based on said messages
@@ -17,7 +27,6 @@ pub fn get_connect_thread(
     mut consumer_channel: spsc::BoundedAsyncReceiver<Request>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
-        // todo, graceful shutdowns
         loop {
             let mut reconnects = 0;
             let mut last_recieved_item = match consumer_channel.recv().await {
@@ -34,9 +43,9 @@ pub fn get_connect_thread(
                 }
 
                 println!("Connecting!!!");
-                let current_server_addr = resolve_server(&last_recieved_item.server_addr);
+                let current_server_uri = resolve_server(&last_recieved_item.server_uri);
                 let req_body = &last_recieved_item.body;
-                let connection = connect_async(&current_server_addr).await;
+                let connection = connect_async(&current_server_uri).await;
 
                 match connection {
                     Ok((ws, _)) => {
@@ -52,25 +61,17 @@ pub fn get_connect_thread(
                         'listen: loop {
                             tokio::select! {
                                 msg = source.next() => {
-                                    match msg {
-                                        Some(Ok(Message::Close(_))) | None => {
-                                            eprintln!("disconnected, reconnecting...");
-                                            reconnects += 1;
-                                            break 'listen
-                                        }
-                                        Some(Err(e)) => {
-                                            eprintln!("Recieved err {e}");
-                                            reconnects += 1;
-                                            break 'listen;
-                                        },
-                                        Some(Ok(msg)) => eprintln!("Recieved {msg}"),
+                                    if let None = parse_server_msg(&msg) {
+                                        reconnects += 1;
+                                        break 'listen
                                     }
                                 }
 
                                 Ok(cmd) = consumer_channel.recv() => {
                                     last_recieved_item = cmd.clone();
-                                    let cmd_server_addr = resolve_server(&cmd.server_addr);
-                                    if cmd_server_addr != current_server_addr {
+                                    let cmd_server_uri = resolve_server(&cmd.server_uri);
+
+                                    if cmd_server_uri != current_server_uri {
                                         reconnects += 1;
                                         break 'listen;
                                     }
@@ -84,7 +85,7 @@ pub fn get_connect_thread(
                             }
                         }
 
-                        eprintln!("disconnected from {current_server_addr}...");
+                        eprintln!("disconnected from {current_server_uri}...");
                     }
 
                     Err(Error::Io(io_err)) => {
@@ -105,4 +106,22 @@ pub fn get_connect_thread(
 /// Takes user input, and resolves to a server ip
 fn resolve_server(server_input: &str) -> String {
     server_input.to_string() // will eventually allow for aliasing
+}
+
+/// Takes a server response / message, checks for errors. Returns None if encountering an error, returns Some(msg) otherwise
+fn parse_server_msg(msg: &Option<Result<Message, Error>>) -> Option<&Message> {
+    match msg {
+        Some(Ok(Message::Close(_))) | None => {
+            eprintln!("disconnected, reconnecting...");
+            None
+        }
+        Some(Err(e)) => {
+            eprintln!("Recieved err {e}");
+            None
+        }
+        Some(Ok(msg)) => {
+            eprintln!("Recieved {msg}");
+            None
+        }
+    }
 }

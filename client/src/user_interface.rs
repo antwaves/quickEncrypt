@@ -8,7 +8,7 @@ use crate::{
 use fibre::spsc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 
-/// Returns a handle to an input thread, which parses user input and sends it to a websocket thread
+/// Returns a handle to an input thread, which parses user input and sends it to the websocket thread
 pub fn get_input_thread(
     mut sender_channel: spsc::BoundedAsyncSender<request_handler::Request>,
 ) -> tokio::task::JoinHandle<()> {
@@ -24,13 +24,13 @@ pub fn get_input_thread(
                 commands::CommandType::SendToUserUsingServer(command_message) => {
                     request_handler::Request {
                         body: command_message.get_request(),
-                        server_addr: command_message.server_uri.to_string(),
+                        server_uri: command_message.server_uri.to_string(),
                     }
                 }
 
                 commands::CommandType::RegisterAsUser(user_info) => request_handler::Request {
                     body: user_info.get_request(),
-                    server_addr: user_info.server_uri.to_string(),
+                    server_uri: user_info.server_uri.to_string(),
                 },
 
                 commands::CommandType::Quit => {
