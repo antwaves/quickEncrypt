@@ -25,3 +25,4 @@ The client runs in two seperate threads: one parses user input for commands, and
 
 The client uses tokio, tokio_tungstenite, and futures-util for connecting to the server's websocket. It uses
 fibre for communicating between threads. user_interface.rs and commands.rs handle user input, and request_handler.rs handles the websocket connection.
+

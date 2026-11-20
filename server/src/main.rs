@@ -13,7 +13,6 @@ async fn main() -> io::Result<()> {
     let user_store = user_store::UserStore::new();
     let listener = TcpListener::bind("localhost:8001").await?;
     let mut tasks = JoinSet::new();
-    //let mut sender_tasks = JoinSet::new();
 
     loop {
         tokio::select! {
@@ -58,3 +57,11 @@ async fn main() -> io::Result<()> {
     while tasks.join_next().await.is_some() {}
     Ok(())
 }
+
+// Server generates root certificates
+// Server generates its own public and private key
+// Client connects to server for first time and requests CA’s public key (saves it) (or gets it through other means) 
+// Client connects to the server and asks for the server’s public key. It compares this against the CA’s public key
+// Client and server agree on a public key (diffie-hellman elliptic, probably)
+
+
