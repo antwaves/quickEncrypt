@@ -2,7 +2,7 @@
 //! This module contains definitions for user commands and their associated data. It is used by [`crate::user_interface`]
 
 /// Contains information needed to route a message through a server. Used in [`crate::user_interface`]
-/// 
+///
 /// Usage
 /// ```
 /// use client::commands::SendCommand;
@@ -14,14 +14,14 @@
 ///
 /// assert_eq!(data.get_request(), "SEND\nalice\n\"Hey!\"\nFROM\nbob\n\n");
 /// ```
-pub struct SendCommand<'a> {
-    pub message: &'a str,
-    pub send_username: &'a str,
-    pub recv_username: &'a str,
-    pub server_uri: &'a str,
+pub struct SendCommand {
+    pub message: String,
+    pub send_username: String,
+    pub recv_username: String,
+    pub server_uri: String,
 }
 
-impl SendCommand<'_> {
+impl SendCommand {
     pub fn get_request(&self) -> String {
         format!(
             "SEND\n{}\n\"{}\"\nFROM\n{}\n\n",
@@ -31,7 +31,7 @@ impl SendCommand<'_> {
 }
 
 /// Contains information needed to register as a user at a server. Used in [`crate::user_interface`]
-/// 
+///
 /// Usage
 /// ```
 /// use client::commands::RegisterCommand;
@@ -42,25 +42,25 @@ impl SendCommand<'_> {
 ///
 /// assert_eq!(data.get_request(), "SEND\nalice\n\"Hey!\"\nFROM\nbob\n\n");
 /// ```
-pub struct RegisterCommand<'a> {
-    pub username: &'a str,
-    pub server_uri: &'a str,
+pub struct RegisterCommand {
+    pub username: String,
+    pub server_uri: String,
 }
 
-impl RegisterCommand<'_> {
+impl RegisterCommand {
     pub fn get_request(&self) -> String {
         format!("REGISTER\n{}\n\n", self.username)
     }
 }
 
 /// Describes the possible commands that a user can input
-pub enum CommandType<'a> {
-    SendToUserUsingServer(SendCommand<'a>),
+pub enum CommandType {
+    SendToUserUsingServer(SendCommand),
     OpenPersistentServerConnection, // client-side persistent
     SendToUser,
     OpenUserConversation, // client-side conversation
     SendMessage,
-    RegisterAsUser(RegisterCommand<'a>),
+    RegisterAsUser(RegisterCommand),
     AnnounceAsUser,
     Quit,
     Unknown,

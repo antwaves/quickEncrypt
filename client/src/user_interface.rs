@@ -62,14 +62,14 @@ pub async fn get_command<'a>(
     input: &'a mut String,
     stdout: &mut tokio::io::Stdout,
     stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
-) -> commands::CommandType<'a> {
+) -> commands::CommandType {
     write_input_to_buffer(stdout, stdin, "Enter: ", input).await;
     let fields: Vec<&str> = input.split_whitespace().collect();
     parse_command(fields)
 }
 
 /// Parses a vector of command fields and returns a command enum. See [`crate::commands::CommandType`]
-fn parse_command(fields: Vec<&str>) -> commands::CommandType<'_> {
+fn parse_command(fields: Vec<&str>) -> commands::CommandType {
     match fields.as_slice() {
         [
             "send",
@@ -81,15 +81,15 @@ fn parse_command(fields: Vec<&str>) -> commands::CommandType<'_> {
             "using",
             server_uri,
         ] => commands::CommandType::SendToUserUsingServer(commands::SendCommand {
-            message,
-            recv_username,
-            server_uri,
-            send_username,
+            message: message.to_string(),
+            recv_username: recv_username.to_string(),
+            server_uri: server_uri.to_string(),
+            send_username: send_username.to_string(),
         }),
         ["register", "as", username, "at", server_uri] => {
             commands::CommandType::RegisterAsUser(commands::RegisterCommand {
-                username,
-                server_uri,
+                username: username.to_string(),
+                server_uri: server_uri.to_string(),
             })
         }
         ["QUIT"] => commands::CommandType::Quit,

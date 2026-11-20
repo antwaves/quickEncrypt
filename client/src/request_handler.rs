@@ -3,11 +3,12 @@
 
 use fibre::spsc;
 use futures_util::{SinkExt, StreamExt};
+use tokio::io::AsyncWriteExt;
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::{Error, Message};
 
 /// Contains a request and the server to send it to
-/// 
+///
 /// Usage
 /// ```
 /// let req = Request {"REGISTER\nalice\n\n", "ws://localhost:8001"};
@@ -17,7 +18,7 @@ pub struct Request {
     /// Request body
     pub body: String,
     /// Server uri
-    /// 
+    ///
     /// Should include protocol, the hostname, and the port
     pub server_uri: String,
 }
@@ -27,6 +28,8 @@ pub fn get_connect_thread(
     mut consumer_channel: spsc::BoundedAsyncReceiver<Request>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
+        let stdout = &mut tokio::io::stdout();
+
         loop {
             let mut reconnects = 0;
             let mut last_recieved_item = match consumer_channel.recv().await {
@@ -42,7 +45,7 @@ pub fn get_connect_thread(
                     break 'connect;
                 }
 
-                println!("Connecting!!!");
+                print_async(stdout, "Connected\n").await;
                 let current_server_uri = resolve_server(&last_recieved_item.server_uri);
                 let req_body = &last_recieved_item.body;
                 let connection = connect_async(&current_server_uri).await;
@@ -50,12 +53,13 @@ pub fn get_connect_thread(
                 match connection {
                     Ok((ws, _)) => {
                         let (mut sink, mut source) = ws.split();
-                        println!("Sending {}", req_body);
+                        print_async(stdout, &format!("Sending {}\n", req_body)).await;
 
                         if let Err(e) = sink.send(Message::text(req_body)).await {
                             eprintln!("send failed: {e}")
                         } else {
                             reconnects = 0;
+                            print_async(stdout, "Sent message!\n").await;
                         }
 
                         'listen: loop {
@@ -63,11 +67,13 @@ pub fn get_connect_thread(
                                 msg = source.next() => {
                                     if let None = parse_server_msg(&msg) {
                                         reconnects += 1;
+                                        print_async(stdout, "Exited bcs of none!\n").await;
                                         break 'listen
                                     }
                                 }
 
                                 Ok(cmd) = consumer_channel.recv() => {
+                                    print_async(stdout, "Recieved from consumer channel!\n").await;
                                     last_recieved_item = cmd.clone();
                                     let cmd_server_uri = resolve_server(&cmd.server_uri);
 
@@ -76,6 +82,7 @@ pub fn get_connect_thread(
                                         break 'listen;
                                     }
 
+                                    print_async(stdout, &format!("Sending {}\n", &cmd.body)).await;
                                     if let Err(e) = sink.send(Message::text(cmd.body)).await {
                                         eprintln!("send failed: {e}")
                                     } else {
@@ -121,7 +128,19 @@ fn parse_server_msg(msg: &Option<Result<Message, Error>>) -> Option<&Message> {
         }
         Some(Ok(msg)) => {
             eprintln!("Recieved {msg}");
-            None
+            Some(msg)
         }
     }
+}
+
+/// Prints out a string without blocking
+async fn print_async(stdout: &mut tokio::io::Stdout, output: &str) {
+    stdout
+        .write_all(output.as_bytes())
+        .await
+        .expect("Failed write while giving input prompt!");
+    stdout
+        .flush()
+        .await
+        .expect("Failed flush while getting input");
 }

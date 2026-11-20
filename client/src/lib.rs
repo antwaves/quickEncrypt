@@ -1,6 +1,6 @@
 //! # Client
 //! This crate contains everything needed to connect to a quickEncrypt server.
-//! 
+//!
 //! Usage
 //! ```
 //! use client::{request_handler, user_interface};
