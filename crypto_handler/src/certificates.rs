@@ -4,14 +4,9 @@ use rcgen::{
 };
 use std::{fs, net::Ipv4Addr};
 
-fn main() -> Result<(), rcgen::Error> {
-    let _ = make_certificate_authority("public_cert.pem", "CA_PRIV.pem");
-    let _ = make_server("public_cert.pem", "CA_PRIV.pem", "server_cert.pem", "SERVER_PRIV_.pem");
-    Ok(())
-}
 
 /// Makes the certificate and private key for a new server, and writes them to a file; panics if no root CA pem files present
-fn make_server(ca_cert_file_name : &str, ca_private_key : &str, server_cert_file_name : &str, server_priv_key_file_name : & str) -> Result<(), rcgen::Error> {
+pub fn make_server(ca_cert_file_name : &str, ca_private_key : &str, server_cert_file_name : &str, server_priv_key_file_name : & str) -> Result<(), rcgen::Error> {
     let ca_cert_pem = fs::read_to_string(ca_cert_file_name).unwrap();
     let ca_key_pem = fs::read_to_string(ca_private_key).unwrap();
 
@@ -40,7 +35,7 @@ fn make_server(ca_cert_file_name : &str, ca_private_key : &str, server_cert_file
 }
 
 /// Makes the certificate and private key for a new certificate authority, and writes them to a file
-fn make_certificate_authority(cert_file_name : &str, priv_key_file_name : &str) -> Result<(), rcgen::Error> {
+pub fn make_certificate_authority(cert_file_name : &str, priv_key_file_name : &str) -> Result<(), rcgen::Error> {
     let mut params = CertificateParams::default();
     params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     let mut dn = DistinguishedName::new();
