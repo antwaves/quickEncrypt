@@ -157,7 +157,9 @@ version = "0.1.0"
 dependencies = [
  "fibre",
  "futures-util",
+ "rustls-pemfile",
  "tokio",
+ "tokio-rustls",
  "tokio-tungstenite",
 ]
 
@@ -999,7 +1001,6 @@ version = "0.1.0"
 dependencies = [
  "futures-util",
  "rustls",
- "rustls-pemfile",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",

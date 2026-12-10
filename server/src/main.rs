@@ -1,48 +1,62 @@
+use std::sync::Arc;
 use futures_util::SinkExt;
 use futures_util::StreamExt;
+use rustls::ServerConfig;
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
 use tokio::{io, net::TcpListener, signal, task::JoinSet};
-use tokio_tungstenite::{accept_async, connect_async_tls_with_config};
-use tokio_tungstenite::tungstenite::{Message, Connector};
+use tokio_rustls::TlsAcceptor;
+use tokio_tungstenite::{accept_async};
+use tokio_tungstenite::tungstenite::{Message};
 
-use std::fs::File;
-use std::io::BufReader;
-use std::sync::Arc;
-use rustls::{ClientConfig, RootCertStore};
 
-use server::stream;
 use server::user_store;
+use server::stream;
 
 // from oida.dev/rust-tokio-guide/getting-started/
 #[tokio::main]
 async fn main() -> io::Result<()> {
-    // let mut root_store = RootCertStore::empty();
-    // let cert_file = File::open("server_cert.pem")?;
-    // let mut reader = BufReader::new(cert_file);
-
-    // for cert in rustls_pemfile::certs(&mut reader) {
-    //     root_store.add(cert?);
-    // }
-
-    // let config = ClientConfig::builder()
-    //     .with_root_certificates(root_store)
-    //     .with_no_client_auth();
-
-    // let connector = Connector::Rustls(Arc::new(config));
-
     let user_store = user_store::UserStore::new();
     let listener = TcpListener::bind("localhost:8001").await?;
     let mut tasks = JoinSet::new();
 
+    let certs : Vec<_> = CertificateDer::pem_file_iter("server_certs/server_pub.pem")
+        .unwrap()
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|c| c.unwrap())
+        .collect();
+    
+    let private_key =  PrivateKeyDer::from_pem_file("server_certs/server_priv.pem").unwrap();
+
+    println!("{certs:?}, {private_key:?}");
+
+    let config = ServerConfig::builder()
+        .with_no_client_auth()
+        .with_single_cert(certs, private_key)
+        .unwrap();
+
+    let acceptor = TlsAcceptor::from(Arc::new(config));
 
     loop {
         tokio::select! {
             Ok((stream, _)) = listener.accept() => {
+                let acceptor = acceptor.clone();
                 let user_store_copy = user_store.clone();
 
                 tasks.spawn (async move {
                     println!("new!");
+
+                    let tls_stream = match acceptor.accept(stream).await {
+                        Ok(tls_stream) => tls_stream, 
+                        Err(e) => {
+                            println!("Failed to connect to tls stream with error: {e}!");
+                            panic!("AAAAAAAAAAAAA");
+                        }
+                    };
+
+                    println!("new tls!");
                     let (producer, mut consumer) = tokio::sync::mpsc::channel(5);
-                    let Ok(ws) = accept_async(stream).await else {
+                    let Ok(ws) = accept_async(tls_stream).await else {
                         println!("Failed to upgrade!");
                         return Err(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "Handshake failed"));
                     };
@@ -58,7 +72,7 @@ async fn main() -> io::Result<()> {
                             }
 
                             _ = signal::ctrl_c() => {
-                                eprint!("shutting down, draining");
+                                eprintln!("shutting down, draining");
                                 break;
                             }
                         }

@@ -1,7 +1,7 @@
 use futures_util::StreamExt;
 use futures_util::stream::SplitStream;
+use tokio::io::{AsyncRead, AsyncWrite};
 use std::str;
-use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{self, WebSocketStream};
 
@@ -10,11 +10,14 @@ use crate::route;
 use crate::user_store;
 
 /// takes a stream, reads it, and runs the necessary action based on the request
-pub async fn action_from_stream(
-    source: &mut SplitStream<WebSocketStream<TcpStream>>,
+pub async fn action_from_stream<T>(
+    source: &mut SplitStream<WebSocketStream<T>>,
     user_store: user_store::UserStore,
     producer_channel: &tokio::sync::mpsc::Sender<String>,
-) -> Option<std::io::Result<()>> {
+) -> Option<std::io::Result<()>> 
+where 
+    T : AsyncRead + AsyncWrite + Unpin,
+{
     let buffer = match read_stream(source).await {
         Some(Ok(vec)) => vec,
         Some(Err(e)) => return Some(Err(std::io::Error::new(std::io::ErrorKind::InvalidData, e))),
@@ -40,9 +43,12 @@ pub async fn action_from_stream(
 }
 
 /// Takes a buffer string, consumes a socket stream and returns the buffer as a split vector
-async fn read_stream(
-    source: &mut SplitStream<WebSocketStream<tokio::net::TcpStream>>,
-) -> Option<Result<Vec<String>, tokio_tungstenite::tungstenite::Error>> {
+async fn read_stream<T>(
+    source: &mut SplitStream<WebSocketStream<T>>,
+) -> Option<Result<Vec<String>, tokio_tungstenite::tungstenite::Error>> 
+where 
+    T : AsyncRead + AsyncWrite + Unpin,
+{
     while let Some(result) = source.next().await {
         match result {
             Ok(Message::Text(text)) => {

@@ -4,8 +4,14 @@
 use fibre::spsc;
 use futures_util::{SinkExt, StreamExt};
 use tokio::io::AsyncWriteExt;
-use tokio_tungstenite::connect_async;
+use tokio_tungstenite::{connect_async, connect_async_tls_with_config, Connector};
+
 use tokio_tungstenite::tungstenite::{Error, Message};
+
+use tokio_rustls::rustls::{ClientConfig, RootCertStore};
+use std::fs::File;
+use std::io::BufReader;
+use std::sync::Arc;
 
 /// Contains a request and the server to send it to
 ///
@@ -27,6 +33,24 @@ pub struct Request {
 pub fn get_connect_thread(
     mut consumer_channel: spsc::BoundedAsyncReceiver<Request>,
 ) -> tokio::task::JoinHandle<()> {
+
+    // SEPERATE OUT PLEASE PLEASE PLEASE PLEASE PLEASE PLESAE PLEASEOIADSKJSADKSADN 
+    let mut root_store = RootCertStore::empty();
+    let cert_file = File::open("certs/server_pub.pem").unwrap();
+    let mut reader = BufReader::new(cert_file);
+
+    for cert in rustls_pemfile::certs(&mut reader) {
+        root_store.add(cert.unwrap());
+    }
+
+    let config = ClientConfig::builder()
+        .with_root_certificates(root_store)
+        .with_no_client_auth();
+
+    let config = Arc::new(config);
+
+    // PLEASEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE
+
     tokio::spawn(async move {
         let stdout = &mut tokio::io::stdout();
 
@@ -41,14 +65,18 @@ pub fn get_connect_thread(
             };
 
             'connect: loop {
+                let connector = Connector::Rustls(Arc::clone(&config));
+
                 if reconnects >= 5 {
                     break 'connect;
                 }
 
+
                 print_async(stdout, "Connected\n").await;
                 let current_server_uri = resolve_server(&last_recieved_item.server_uri);
                 let req_body = &last_recieved_item.body;
-                let connection = connect_async(&current_server_uri).await;
+                let connection = connect_async_tls_with_config(&current_server_uri, None, false, Some(connector)).await;
+                print_async(stdout, &format!("{connection:?}")).await;
 
                 match connection {
                     Ok((ws, _)) => {
