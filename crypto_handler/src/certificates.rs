@@ -7,8 +7,21 @@ use std::{fs, net::Ipv4Addr};
 
 /// Makes the certificate and private key for a new server, and writes them to a file; panics if no root CA pem files present
 pub fn make_server(ca_cert_file_name : &str, ca_private_key : &str, server_cert_file_name : &str, server_priv_key_file_name : & str) -> Result<(), rcgen::Error> {
-    let ca_cert_pem = fs::read_to_string(ca_cert_file_name).unwrap();
-    let ca_key_pem = fs::read_to_string(ca_private_key).unwrap();
+    let ca_cert_pem = match fs::read_to_string(ca_cert_file_name) {
+        Ok(cert) => cert,
+        Err(e) => {
+            eprintln!("Failed to open file with name \"{ca_cert_file_name}\" with error {e} when trying to open certificate");
+            return Err(rcgen::Error::CouldNotParseCertificationRequest)
+        }
+    };
+
+    let ca_key_pem = match fs::read_to_string(ca_private_key)  {
+        Ok(cert) => cert,
+        Err(e) => {
+            eprintln!("Failed to open file with name \"{ca_cert_file_name}\" with error {e} when trying to open private key");
+            return Err(rcgen::Error::CouldNotParseCertificationRequest)
+        }
+    };
 
     let ca_key_pair = KeyPair::from_pem(&ca_key_pem)?;
     let issuer = Issuer::from_ca_cert_pem(&ca_cert_pem, ca_key_pair)?;

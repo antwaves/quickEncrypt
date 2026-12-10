@@ -4,11 +4,10 @@
 use fibre::spsc;
 use futures_util::{SinkExt, StreamExt};
 use tokio::io::AsyncWriteExt;
-use tokio_tungstenite::{connect_async, connect_async_tls_with_config, Connector};
-
+use tokio_tungstenite::{connect_async_tls_with_config, Connector};
 use tokio_tungstenite::tungstenite::{Error, Message};
-
 use tokio_rustls::rustls::{ClientConfig, RootCertStore};
+
 use std::fs::File;
 use std::io::BufReader;
 use std::sync::Arc;
@@ -36,17 +35,31 @@ pub fn get_connect_thread(
 
     // SEPERATE OUT PLEASE PLEASE PLEASE PLEASE PLEASE PLESAE PLEASEOIADSKJSADKSADN 
     let mut root_store = RootCertStore::empty();
-    let cert_file = File::open("certs/server_pub.pem").unwrap();
+    let cert_file = match File::open("certs/certs.pem") {
+        Ok(file) => file,
+        Err(e) => {
+            eprintln!("Failed to open cert file with error {e}"); // add filename
+            todo!(); 
+        },
+    };
     let mut reader = BufReader::new(cert_file);
 
     for cert in rustls_pemfile::certs(&mut reader) {
-        root_store.add(cert.unwrap());
+        let certificate = match cert {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("Failed to parse certificate with error {e}");
+                continue
+            }
+        };
+        if let Err(e) = root_store.add(certificate) {
+            eprintln!("Failed to add certificate to store with error {e}");
+        }
     }
 
     let config = ClientConfig::builder()
         .with_root_certificates(root_store)
         .with_no_client_auth();
-
     let config = Arc::new(config);
 
     // PLEASEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE
