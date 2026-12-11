@@ -72,3 +72,4 @@ fn write_certificate(file_name : &str, certificate : &str) {
         panic!("ERROR WHEN WRITING CERTIFICATE {e}")
     }
 }
+

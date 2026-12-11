@@ -10,3 +10,4 @@ futures-util = "0.3"
 fibre = "0.6.9"
 rustls-pemfile = "2"
 tokio-rustls = "0.26"
+crypto_handler = { path = "../crypto_handler" }
