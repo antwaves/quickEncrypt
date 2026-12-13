@@ -52,7 +52,7 @@ impl SendCommand {
 #[derive(Debug)]
 pub struct RegisterCommand {
     pub username: String,
-    pub server_uri: String,
+    pub server_uri: Option<String>, // left as an option for logging in
 }
 
 impl RegisterCommand {

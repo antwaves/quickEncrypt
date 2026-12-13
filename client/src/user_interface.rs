@@ -9,7 +9,6 @@ use fibre::spsc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 
 
-
 /// Returns a handle to an input thread, which parses user input and sends it to the websocket thread
 pub fn get_input_thread(
     mut sender_channel: spsc::BoundedAsyncSender<request_handler::Request>,
@@ -23,29 +22,42 @@ pub fn get_input_thread(
             let mut input = String::new();
 
             let cmd = match user_interface::get_command(&mut input, &mut stdout, &mut stdin).await {
-                Command::SendToUserUsingServer(command_message) => {
-                    let Some(body) = command_message.get_request(&client_state) else {
+                Command::SendToUserUsingServer(command) => {
+                    let Some(body) = command.get_request(&client_state) else {
                         eprintln!("malformed input");
                         continue;
                     };
 
-                    let Some(server_uri) = command_message.server_uri else {
-                        eprintln!("malformed input");
+                    let Some(server_uri) = command.server_uri else {
+                        println!("malformed input");
                         continue;
                     };
                     
-                    request_handler::Request {
-                        body,
-                        server_uri
-                    }
+                    request_handler::Request {body, server_uri}
+                },
+
+                Command::SendToUser(command) => {
+                    let Some(body) = command.get_request(&client_state) else {
+                        eprintln!("malformed input");
+                        continue;
+                    };
+
+                    let Some(server_uri) = client_state.connected_server.clone() else {
+                        println!("Connect to a server first!");
+                        continue;
+                    };
+
+                    request_handler::Request {body, server_uri}
                 }
+
 
                 Command::RegisterAsUser(user_info) => {
                     client_state.username = Some(user_info.username.clone());
-                    request_handler::Request {
-                        body: user_info.get_request(),
-                        server_uri: user_info.server_uri.to_string(),
-                    }
+                    let Some(server_uri) = client_state.connected_server.clone() else {
+                        println!("Connect to a server first!");
+                        continue;
+                    };
+                    request_handler::Request {body: user_info.get_request(), server_uri,}
                 },
 
                 Command::ConnectToServer(server) => {
@@ -111,7 +123,6 @@ pub async fn get_command<'a>(
     }
 
     let fields = fields.iter().map(|item| item.as_str()).collect();
-    println!("{fields:?}");
     parse_command(fields)
 }
 
@@ -127,14 +138,22 @@ fn parse_command(fields: Vec<&str>) -> commands::Command {
             server_uri: Some(server_uri.to_string()),
             send_username: None,
         }),
-        ["register", "as", username, "at", server_uri] => {
+        ["send", message, "to", recv_username] => {
+            Command::SendToUser(commands::SendCommand {
+                message: Some(message.to_string()),
+                recv_username: Some(recv_username.to_string()),
+                server_uri : None,
+                send_username: None
+            })
+        },
+        ["register", "as", username] => {
             Command::RegisterAsUser(
                 commands::RegisterCommand {
                     username: username.to_string(),
-                    server_uri: server_uri.to_string(),
+                    server_uri: None
                 }
             )
-        }
+        }, 
         ["connect", "to", server_uri] => {
             Command::ConnectToServer(server_uri.to_string())
         }
