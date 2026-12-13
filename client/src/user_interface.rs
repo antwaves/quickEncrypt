@@ -16,7 +16,7 @@ pub fn get_input_thread(
     tokio::spawn(async move {
         let mut stdout = tokio::io::stdout();
         let mut stdin = tokio::io::BufReader::new(tokio::io::stdin());
-        let mut client_state = ClientState { connected_server : None, username : None};
+        let mut client_state = ClientState { connected_server : None, username : None, reciever_username : None};
 
         loop {
             let mut input = String::new();
@@ -33,7 +33,7 @@ pub fn get_input_thread(
                         continue;
                     };
                     
-                    request_handler::Request {body, server_uri}
+                    Some(request_handler::Request {body, server_uri})
                 },
 
                 Command::SendToUser(command) => {
@@ -47,7 +47,7 @@ pub fn get_input_thread(
                         continue;
                     };
 
-                    request_handler::Request {body, server_uri}
+                    Some(request_handler::Request {body, server_uri})
                 }
 
 
@@ -57,17 +57,22 @@ pub fn get_input_thread(
                         println!("Connect to a server first!");
                         continue;
                     };
-                    request_handler::Request {body: user_info.get_request(), server_uri,}
+                    Some(request_handler::Request {body: user_info.get_request(), server_uri})
                 },
 
                 Command::ConnectToServer(server) => {
                     client_state.connected_server = Some(server);
-                    continue;
+                    None
+                }
+
+                Command::OpenUserConversation(username) => {
+                    client_state.reciever_username = Some(username);
+                    None
                 }
 
                 Command::Quit => {
                     quit(&mut sender_channel).await;
-                    break;
+                    None
                 }
 
                 _ => {
@@ -75,9 +80,11 @@ pub fn get_input_thread(
                     continue;
                 }
             };
-            println!();
 
-            if let Err(e) = sender_channel.send(cmd).await {
+            let Some(command) = cmd else {
+                continue;
+            };
+            if let Err(e) = sender_channel.send(command).await {
                 eprintln!("[Sync Sender] Send error: {:?}", e);
             }
         }
@@ -85,7 +92,7 @@ pub fn get_input_thread(
 }
 
 /// Gets a command from the user, and parses it into a `CommandType`.
-/// See [`crate::commands::CommandType`]
+/// See [`crate::commands::Command`]
 ///
 /// # Input Usage
 /// - `send {message} to {reciever_username} as {sender_username} using {server_ur}`
@@ -157,8 +164,14 @@ fn parse_command(fields: Vec<&str>) -> commands::Command {
         ["connect", "to", server_uri] => {
             Command::ConnectToServer(server_uri.to_string())
         }
-        ["QUIT"] => commands::Command::Quit,
-        _ => commands::Command::Unknown,
+        ["chat", "with", username] => {
+            Command::OpenUserConversation(username.to_string())
+        }
+        ["close", "chat"] => {
+            Command::CloseConversation
+        }
+        ["QUIT"] => Command::Quit,
+        _ => Command::PossibleMessage,
     }
 }
 

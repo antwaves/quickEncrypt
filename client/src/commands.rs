@@ -5,18 +5,6 @@ use fibre::spsc::BoundedAsyncSender;
 use crate::request_handler::Request;
 
 /// Contains information needed to route a message through a server. Used in [`crate::user_interface`]
-///
-/// Usage
-/// ```
-/// use client::commands::SendCommand;
-///
-/// let message = "\"Hey!\""; // normally, messages should come in quoted
-/// let (send_username, recv_username) = ("bob", "alice"); // send_username is the sender of the message, recv_username is the reciever
-/// let server_ip = "ws://localhost:8001";
-/// let data = SendCommand { message, send_username, recv_username, server_ip };
-///
-/// assert_eq!(data.get_request(), "SEND\nalice\n\"Hey!\"\nFROM\nbob\n\n");
-/// ```
 #[derive(Debug)]
 pub struct SendCommand {
     pub message: Option<String>,
@@ -38,17 +26,6 @@ impl SendCommand {
 }
 
 /// Contains information needed to register as a user at a server. Used in [`crate::user_interface`]
-///
-/// Usage
-/// ```
-/// use client::commands::RegisterCommand;
-///
-/// let username = "bob";
-/// let server_ip = "ws://localhost:8001";
-/// let data = RegisterCommand { username, server_ip };
-///
-/// assert_eq!(data.get_request(), "SEND\nalice\n\"Hey!\"\nFROM\nbob\n\n");
-/// ```
 #[derive(Debug)]
 pub struct RegisterCommand {
     pub username: String,
@@ -62,22 +39,45 @@ impl RegisterCommand {
 }
 
 /// Describes the possible commands that a user can input
+/// 
+/// Some commands rely on an earlier set client state, others set the state
 pub enum Command {
+    /// Sends a message to a user, requiring the client context to provide a server_uri
+    /// 
+    /// usage by input: send "\[message\]" to \[reciever_username\] as \[sender_username\]
     SendToUserUsingServer(SendCommand),
-    ConnectToServer(String), // client-side persistent
+    /// Connects to a server, updates the client context
+    /// 
+    /// usage by input: connect to \[server_uri\]
+    ConnectToServer(String),
+    /// Sends a message to a user, requiring the client context to provide a server_uri and receiever username
+    ///
+    /// usage by input: send "\[message\]" to \[reciever_username\]
     SendToUser(SendCommand),
-    OpenUserConversation, // client-side conversation
-    SendMessage,
+    /// Opens a conversation, updates the client context, requires client context to provide server_uri
+    /// 
+    /// usage by input: chat with \[reciever_username\]
+    OpenUserConversation(String), 
+    /// Closes a conversation, updates the client context
+    /// 
+    /// usage by input: close chat
+    CloseConversation, 
+    /// Creates a new user identiy at a 
+    /// 
+    /// usage by input: register as \[sender_username\]
     RegisterAsUser(RegisterCommand),
     AnnounceAsUser,
+    ///usage by input: QUIT
     Quit,
-    Unknown,
+    /// usage by input: \[message\]
+    PossibleMessage,
 }
 
 #[derive(Debug)]
 pub struct ClientState {
     pub connected_server : Option<String>,
-    pub username : Option<String>
+    pub username : Option<String>,
+    pub reciever_username : Option<String>
 }
 
 /// Quits

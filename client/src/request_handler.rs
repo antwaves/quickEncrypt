@@ -16,7 +16,8 @@ use std::path::Path;
 ///
 /// Usage
 /// ```
-/// let req = Request {"REGISTER\nalice\n\n", "ws://localhost:8001"};
+/// use client::request_handler::Request;
+/// let req = Request {body : "REGISTER\nalice\n\n".to_string(), server_uri : "ws://localhost:8001".to_string()};
 /// ```
 #[derive(Debug, Clone)]
 pub struct Request {
