@@ -1,12 +1,13 @@
+use std::path::Path;
+
 use futures_util::{SinkExt, StreamExt};
 use tokio::{io, net::TcpListener, signal, task::JoinSet};
-use tokio_tungstenite::{accept_async};
-use tokio_tungstenite::tungstenite::Message;
 use tokio_rustls::TlsAcceptor;
+use tokio_tungstenite::accept_async;
+use tokio_tungstenite::tungstenite::Message;
 
-
-use server::user_store;
 use server::stream;
+use server::user_store;
 
 use crypto_handler::connector_config;
 
@@ -17,7 +18,11 @@ async fn main() -> io::Result<()> {
     let listener = TcpListener::bind("localhost:8001").await?;
     let mut tasks = JoinSet::new();
 
-    let config = connector_config::create_server_config("whatever").unwrap();
+    let config = connector_config::get_server_config(
+        Path::new("server_certs/server_pub"),
+        Path::new("server_certs/server_priv.pem"),
+    )
+    .unwrap();
     let acceptor = TlsAcceptor::from(config);
 
     loop {
@@ -30,7 +35,7 @@ async fn main() -> io::Result<()> {
                     println!("new!");
 
                     let tls_stream = match acceptor.accept(stream).await {
-                        Ok(tls_stream) => tls_stream, 
+                        Ok(tls_stream) => tls_stream,
                         Err(e) => {
                             println!("Failed to connect to tls stream with error: {e}!");
                             panic!("AAAAAAA")
@@ -74,9 +79,3 @@ async fn main() -> io::Result<()> {
     while tasks.join_next().await.is_some() {}
     Ok(())
 }
-
-// Server generates root certificates
-// Server generates its own public and private key
-// Client connects to server for first time and requests CA’s public key (saves it) (or gets it through other means)
-// Client connects to the server and asks for the server’s public key. It compares this against the CA’s public key
-// Client and server agree on a public key (diffie-hellman elliptic, probably)

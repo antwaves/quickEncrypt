@@ -1,7 +1,7 @@
 use futures_util::StreamExt;
 use futures_util::stream::SplitStream;
-use tokio::io::{AsyncRead, AsyncWrite};
 use std::str;
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{self, WebSocketStream};
 
@@ -14,9 +14,9 @@ pub async fn action_from_stream<T>(
     source: &mut SplitStream<WebSocketStream<T>>,
     user_store: user_store::UserStore,
     producer_channel: &tokio::sync::mpsc::Sender<String>,
-) -> Option<std::io::Result<()>> 
-where 
-    T : AsyncRead + AsyncWrite + Unpin,
+) -> Option<std::io::Result<()>>
+where
+    T: AsyncRead + AsyncWrite + Unpin,
 {
     let buffer = match read_stream(source).await {
         Some(Ok(vec)) => vec,
@@ -45,9 +45,9 @@ where
 /// Takes a buffer string, consumes a socket stream and returns the buffer as a split vector
 async fn read_stream<T>(
     source: &mut SplitStream<WebSocketStream<T>>,
-) -> Option<Result<Vec<String>, tokio_tungstenite::tungstenite::Error>> 
-where 
-    T : AsyncRead + AsyncWrite + Unpin,
+) -> Option<Result<Vec<String>, tokio_tungstenite::tungstenite::Error>>
+where
+    T: AsyncRead + AsyncWrite + Unpin,
 {
     while let Some(result) = source.next().await {
         match result {
