@@ -37,16 +37,15 @@ async fn main() -> io::Result<()> {
                     let tls_stream = match acceptor.accept(stream).await {
                         Ok(tls_stream) => tls_stream,
                         Err(e) => {
-                            println!("Failed to connect to tls stream with error: {e}!");
-                            panic!("AAAAAAA")
+                            panic!("failed to connect to tls stream: {e}!")
                         }
                     };
 
                     println!("new tls!");
                     let (producer, mut consumer) = tokio::sync::mpsc::channel(5);
                     let Ok(ws) = accept_async(tls_stream).await else {
-                        println!("Failed to upgrade!");
-                        return Err(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "Handshake failed"));
+                        println!("failed to upgrade!");
+                        return Err(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "tls handshake failed"));
                     };
                     let (mut sink, mut source) = ws.split();
 

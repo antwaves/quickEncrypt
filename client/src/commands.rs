@@ -14,6 +14,7 @@
 ///
 /// assert_eq!(data.get_request(), "SEND\nalice\n\"Hey!\"\nFROM\nbob\n\n");
 /// ```
+#[derive(Debug)]
 pub struct SendCommand {
     pub message: String,
     pub send_username: String,
@@ -42,6 +43,7 @@ impl SendCommand {
 ///
 /// assert_eq!(data.get_request(), "SEND\nalice\n\"Hey!\"\nFROM\nbob\n\n");
 /// ```
+#[derive(Debug)]
 pub struct RegisterCommand {
     pub username: String,
     pub server_uri: String,
@@ -54,9 +56,9 @@ impl RegisterCommand {
 }
 
 /// Describes the possible commands that a user can input
-pub enum CommandType {
+pub enum Command {
     SendToUserUsingServer(SendCommand),
-    OpenPersistentServerConnection, // client-side persistent
+    ConnectToServer(String), // client-side persistent
     SendToUser,
     OpenUserConversation, // client-side conversation
     SendMessage,
@@ -64,6 +66,11 @@ pub enum CommandType {
     AnnounceAsUser,
     Quit,
     Unknown,
+}
+
+#[derive(Debug)]
+pub struct ClientState {
+    pub connected_server : Option<String>
 }
 
 /// Quits

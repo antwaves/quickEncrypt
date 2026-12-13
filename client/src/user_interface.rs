@@ -2,11 +2,13 @@
 //! This module handles taking in and parsing user input
 
 use crate::{
-    commands::{self, quit},
+    commands::{self, Command, quit, ClientState},
     request_handler, user_interface,
 };
 use fibre::spsc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+
+
 
 /// Returns a handle to an input thread, which parses user input and sends it to the websocket thread
 pub fn get_input_thread(
@@ -15,25 +17,33 @@ pub fn get_input_thread(
     tokio::spawn(async move {
         let mut stdout = tokio::io::stdout();
         let mut stdin = tokio::io::BufReader::new(tokio::io::stdin());
+        let mut client_state = ClientState { connected_server : None };
 
         loop {
             let mut input = String::new();
 
             // this is left overly complicated to allow for it to be expanded on in the future
             let cmd = match user_interface::get_command(&mut input, &mut stdout, &mut stdin).await {
-                commands::CommandType::SendToUserUsingServer(command_message) => {
+                Command::SendToUserUsingServer(command_message) => {
                     request_handler::Request {
                         body: command_message.get_request(),
                         server_uri: command_message.server_uri.to_string(),
                     }
                 }
 
-                commands::CommandType::RegisterAsUser(user_info) => request_handler::Request {
-                    body: user_info.get_request(),
-                    server_uri: user_info.server_uri.to_string(),
+                Command::RegisterAsUser(user_info) => {
+                    request_handler::Request {
+                        body: user_info.get_request(),
+                        server_uri: user_info.server_uri.to_string(),
+                    }
                 },
 
-                commands::CommandType::Quit => {
+                Command::ConnectToServer(server) => {
+                    client_state.connected_server = Some(server);
+                    continue;
+                }
+
+                Command::Quit => {
                     let _ = quit();
                     break;
                 }
@@ -62,38 +72,36 @@ pub async fn get_command<'a>(
     input: &'a mut String,
     stdout: &mut tokio::io::Stdout,
     stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
-) -> commands::CommandType {
+) -> commands::Command {
     write_input_to_buffer(stdout, stdin, "Enter: ", input).await;
     let fields: Vec<&str> = input.split_whitespace().collect();
     parse_command(fields)
 }
 
 /// Parses a vector of command fields and returns a command enum. See [`crate::commands::CommandType`]
-fn parse_command(fields: Vec<&str>) -> commands::CommandType {
+fn parse_command(fields: Vec<&str>) -> commands::Command {
     match fields.as_slice() {
         [
-            "send",
-            message,
-            "to",
-            recv_username,
-            "as",
-            send_username,
-            "using",
-            server_uri,
-        ] => commands::CommandType::SendToUserUsingServer(commands::SendCommand {
+            "send", message, "to", recv_username, "as", send_username, "using", server_uri,
+        ] => Command::SendToUserUsingServer(commands::SendCommand {
             message: message.to_string(),
             recv_username: recv_username.to_string(),
             server_uri: server_uri.to_string(),
             send_username: send_username.to_string(),
         }),
         ["register", "as", username, "at", server_uri] => {
-            commands::CommandType::RegisterAsUser(commands::RegisterCommand {
-                username: username.to_string(),
-                server_uri: server_uri.to_string(),
-            })
+            Command::RegisterAsUser(
+                commands::RegisterCommand {
+                    username: username.to_string(),
+                    server_uri: server_uri.to_string(),
+                }
+            )
         }
-        ["QUIT"] => commands::CommandType::Quit,
-        _ => commands::CommandType::Unknown,
+        ["connect", "to", server_uri] => {
+            Command::ConnectToServer(server_uri.to_string())
+        }
+        ["QUIT"] => commands::Command::Quit,
+        _ => commands::Command::Unknown,
     }
 }
 
