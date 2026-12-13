@@ -1,16 +1,14 @@
-use std::sync::Arc;
-use futures_util::SinkExt;
-use futures_util::StreamExt;
-use rustls::ServerConfig;
-use rustls::pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
+use futures_util::{SinkExt, StreamExt};
 use tokio::{io, net::TcpListener, signal, task::JoinSet};
-use tokio_rustls::TlsAcceptor;
 use tokio_tungstenite::{accept_async};
-use tokio_tungstenite::tungstenite::{Message};
+use tokio_tungstenite::tungstenite::Message;
+use tokio_rustls::TlsAcceptor;
 
 
 use server::user_store;
 use server::stream;
+
+use crypto_handler::connector_config;
 
 // from oida.dev/rust-tokio-guide/getting-started/
 #[tokio::main]
@@ -19,23 +17,8 @@ async fn main() -> io::Result<()> {
     let listener = TcpListener::bind("localhost:8001").await?;
     let mut tasks = JoinSet::new();
 
-    let certs : Vec<_> = CertificateDer::pem_file_iter("server_certs/server_pub.pem")
-        .unwrap()
-        .collect::<Vec<_>>()
-        .into_iter()
-        .map(|c| c.unwrap())
-        .collect();
-    
-    let private_key =  PrivateKeyDer::from_pem_file("server_certs/server_priv.pem").unwrap();
-
-    println!("{certs:?}, {private_key:?}");
-
-    let config = ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(certs, private_key)
-        .unwrap();
-
-    let acceptor = TlsAcceptor::from(Arc::new(config));
+    let config = connector_config::create_server_config("whatever").unwrap();
+    let acceptor = TlsAcceptor::from(config);
 
     loop {
         tokio::select! {
@@ -50,7 +33,7 @@ async fn main() -> io::Result<()> {
                         Ok(tls_stream) => tls_stream, 
                         Err(e) => {
                             println!("Failed to connect to tls stream with error: {e}!");
-                            panic!("AAAAAAAAAAAAA");
+                            panic!("AAAAAAA")
                         }
                     };
 

@@ -1,17 +1,40 @@
 use std::sync::Arc;
 use std::io::BufReader;
 use std::fs::File;
+use std::path::Path;
 
 use tokio_rustls::{rustls::{ClientConfig, ServerConfig, RootCertStore}};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
 
 
-pub fn create_client_config(cert_file_path : &str) -> Result<Arc<ClientConfig>, std::io::Error>{
+pub fn get_or_create_tls_config(cert_path : &Path) -> Arc<ClientConfig> {
+    match get_client_config(&cert_path) {
+        Ok(config) => config,
+        _ => {
+            match cert_path.parent() {
+                Some(parent) => {
+                    if !parent.exists() {
+                        std::fs::create_dir(parent).expect("Failed to create directory for certificate");
+                    }
+                },
+                None => ()
+            }
+
+            if !cert_path.exists() {
+                File::create_new(cert_path).expect("Failed to create certificate file");
+            }
+
+            get_client_config(cert_path).expect("Failed to open/create certificates")
+        }
+    }
+}
+
+fn get_client_config(cert_path : &Path) -> Result<Arc<ClientConfig>, std::io::Error> {
     let mut root_store = RootCertStore::empty();
-    let cert_file = match File::open(cert_file_path) {
+    let cert_file = match File::open(cert_path) {
         Ok(file) => file,
         Err(e) => {
-            eprintln!("Failed to open {cert_file_path} with error {e}");
+            eprintln!("Failed to open {cert_path:?} with error {e}");
             return Err(e)
         },
     };
@@ -36,16 +59,14 @@ pub fn create_client_config(cert_file_path : &str) -> Result<Arc<ClientConfig>, 
     Ok(Arc::new(config))
 }
 
-pub fn create_server_config(cert_file_path : &str) -> Result<Arc<ServerConfig>, std::io::Error> {
-    let certs : Vec<_> = CertificateDer::pem_file_iter("server_certs/server_pub.pem")
-        .expect("Could not unwrap read iter")
+pub fn get_server_config(cert_path : &Path, priv_key_path : &Path) -> Result<Arc<ServerConfig>, std::io::Error> {
+    let certs : Vec<_> = CertificateDer::pem_file_iter(cert_path)
+        .expect("Could not unwrap read iter for cert file {cert_path:?}")
         .collect::<Result<Vec<_>, _>>()
-        .expect("Could not unwrap collected certificates");
+        .expect("Could not unwrap collected certificates for cert file {cert_path:?}");
 
     
-    let private_key =  PrivateKeyDer::from_pem_file("server_certs/server_priv.pem").unwrap();
-
-    println!("{certs:?}, {private_key:?}");
+    let private_key = PrivateKeyDer::from_pem_file(priv_key_path).unwrap();
 
     let config = ServerConfig::builder()
         .with_no_client_auth()

@@ -9,3 +9,4 @@ tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
 futures-util = "0.3"
 rustls = "0.23"
 tokio-rustls = "0.26"
+crypto_handler = { path = "../crypto_handler" }

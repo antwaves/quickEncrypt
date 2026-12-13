@@ -10,7 +10,7 @@ use tokio_tungstenite::tungstenite::{Error, Message};
 use crypto_handler::connector_config;
 
 use std::sync::Arc;
-use std::fs::File;
+use std::path::Path;
 
 /// Contains a request and the server to send it to
 ///
@@ -32,23 +32,8 @@ pub struct Request {
 pub fn get_connect_thread(
     mut consumer_channel: spsc::BoundedAsyncReceiver<Request>,
 ) -> tokio::task::JoinHandle<()> {
-    let path = "certs";
-    let path_to_file = format!("{path}/certs.pem");
 
-    let tls_config = match connector_config::create_client_config(&path_to_file) {
-        Ok(config) => config,
-        _ => {
-            if !std::path::Path::new(&path).exists() {
-                std::fs::create_dir(path).expect("Failed to create directory for certificate");
-            }
-
-            if !std::path::Path::new(&path_to_file).exists() {
-                File::create_new(path_to_file).expect("Failed to create certificate file");
-            }
-
-            connector_config::create_client_config("certs/certs.pem").expect("Failed to open/create certificates")
-        }
-    };
+    let tls_config = connector_config::get_or_create_tls_config(Path::new("certs/certs.pem"));
 
     tokio::spawn(async move {
         let stdout = &mut tokio::io::stdout();
