@@ -69,14 +69,41 @@ pub fn get_input_thread(
 /// - `register as {username} at server`
 /// - `QUIT`
 pub async fn get_command<'a>(
-    input: &'a mut String,
+    input: &mut String,
     stdout: &mut tokio::io::Stdout,
     stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
 ) -> commands::Command {
     write_input_to_buffer(stdout, stdin, "Enter: ", input).await;
-    let fields: Vec<&str> = input.split_whitespace().collect();
+
+    let mut fields : Vec<String> = vec![];
+    let mut current_contained = String::new();
+    let mut in_quotes = false;
+    let mut last_char : char = '\0';
+
+    for chunk in input.split_whitespace() {
+        for c in chunk.chars() {
+            if c == '"' && last_char != '\\' {
+                in_quotes = !in_quotes;
+            }
+            last_char = c;
+        }
+
+        if !current_contained.is_empty() {
+            current_contained.push(' ');
+        }
+        current_contained.push_str(chunk);
+
+        if !in_quotes {
+            fields.push(current_contained);
+            current_contained = String::new();
+        }
+    }
+
+    let fields = fields.iter().map(|item| item.as_str()).collect();
+    println!("{fields:?}");
     parse_command(fields)
 }
+
 
 /// Parses a vector of command fields and returns a command enum. See [`crate::commands::CommandType`]
 fn parse_command(fields: Vec<&str>) -> commands::Command {
