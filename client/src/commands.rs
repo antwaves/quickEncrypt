@@ -7,7 +7,7 @@
 /// ```
 /// use client::commands::SendCommand;
 ///
-/// let message = "Hey!";
+/// let message = "\"Hey!\""; // normally, messages should come in quoted
 /// let (send_username, recv_username) = ("bob", "alice"); // send_username is the sender of the message, recv_username is the reciever
 /// let server_ip = "ws://localhost:8001";
 /// let data = SendCommand { message, send_username, recv_username, server_ip };
@@ -25,8 +25,8 @@ pub struct SendCommand {
 impl SendCommand {
     pub fn get_request(&self) -> String {
         format!(
-            "SEND\n{}\n\"{}\"\nFROM\n{}\n\n",
-            self.recv_username, self.message, self.send_username
+            "SEND\n{}\nFROM\n{}\n{}\n\n",
+            self.recv_username, self.send_username, self.message
         )
     }
 }

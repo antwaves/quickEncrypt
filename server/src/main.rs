@@ -19,7 +19,7 @@ async fn main() -> io::Result<()> {
     let mut tasks = JoinSet::new();
 
     let config = connector_config::get_server_config(
-        Path::new("server_certs/server_pub"),
+        Path::new("server_certs/server_pub.pem"),
         Path::new("server_certs/server_priv.pem"),
     )
     .unwrap();

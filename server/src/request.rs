@@ -36,7 +36,7 @@ pub enum ServerErrors {
 /// Parses a client's request, and takes an action in response
 pub fn get_action_from_request<'a>(buffer: &'a Vec<&'a str>) -> Action<'a> {
     match buffer.as_slice() {
-        ["SEND", recv_user, message, "FROM", send_user] => Action::SendMessageToUser(Message {
+        ["SEND", recv_user, "FROM", send_user, message] => Action::SendMessageToUser(Message {
             recv_user,
             message,
             send_user,
