@@ -1,6 +1,9 @@
 //! # User Commands
 //! This module contains definitions for user commands and their associated data. It is used by [`crate::user_interface`]
 
+use fibre::spsc::BoundedAsyncSender;
+use crate::request_handler::Request;
+
 /// Contains information needed to route a message through a server. Used in [`crate::user_interface`]
 ///
 /// Usage
@@ -25,9 +28,7 @@ pub struct SendCommand {
 impl SendCommand {
     pub fn get_request(&self, client_state : &ClientState) -> Option<String> {
         let recv_username = self.recv_username.as_ref()?;
-        let send_username = self.send_username
-            .as_deref()
-            .or(client_state.username.as_deref())?;
+        let send_username = client_state.username.as_deref()?;
 
         Some(format!(
             "SEND\n{}\nFROM\n{}\n{}\n\n",
@@ -64,7 +65,7 @@ impl RegisterCommand {
 pub enum Command {
     SendToUserUsingServer(SendCommand),
     ConnectToServer(String), // client-side persistent
-    SendToUser(),
+    SendToUser(SendCommand),
     OpenUserConversation, // client-side conversation
     SendMessage,
     RegisterAsUser(RegisterCommand),
@@ -80,8 +81,14 @@ pub struct ClientState {
 }
 
 /// Quits
-pub fn quit() -> std::io::Result<()> {
-    // for now, does nothing
-    // later, should include any cleanup logic
-    Ok(())
+pub async fn quit(sender_channel : &mut BoundedAsyncSender<Request>) {
+    let cmd = Request {
+        body : "QUIT".to_string(),
+        server_uri : "".to_string()
+    };
+
+    if let Err(e) = sender_channel.send(cmd).await {
+        eprintln!("[Sync Sender] Send error: {:?}", e);
+
+    }
 }

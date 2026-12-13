@@ -25,12 +25,12 @@ pub fn get_input_thread(
             let cmd = match user_interface::get_command(&mut input, &mut stdout, &mut stdin).await {
                 Command::SendToUserUsingServer(command_message) => {
                     let Some(body) = command_message.get_request(&client_state) else {
-                        eprintln!("malformed input: missing some part of request body");
+                        eprintln!("malformed input");
                         continue;
                     };
 
                     let Some(server_uri) = command_message.server_uri else {
-                        eprintln!("malformed input: no server_uri");
+                        eprintln!("malformed input");
                         continue;
                     };
                     
@@ -53,10 +53,8 @@ pub fn get_input_thread(
                     continue;
                 }
 
-
-
                 Command::Quit => {
-                    let _ = quit();
+                    quit(&mut sender_channel).await;
                     break;
                 }
 
@@ -122,12 +120,12 @@ pub async fn get_command<'a>(
 fn parse_command(fields: Vec<&str>) -> commands::Command {
     match fields.as_slice() {
         [
-            "send", message, "to", recv_username, "as", send_username, "using", server_uri,
+            "send", message, "to", recv_username, "using", server_uri,
         ] => Command::SendToUserUsingServer(commands::SendCommand {
             message: Some(message.to_string()),
             recv_username: Some(recv_username.to_string()),
             server_uri: Some(server_uri.to_string()),
-            send_username: Some(send_username.to_string()),
+            send_username: None,
         }),
         ["register", "as", username, "at", server_uri] => {
             Command::RegisterAsUser(

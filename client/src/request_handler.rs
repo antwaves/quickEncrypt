@@ -38,7 +38,7 @@ pub fn get_connect_thread(
     tokio::spawn(async move {
         let stdout = &mut tokio::io::stdout();
 
-        loop {
+        'reconnect : loop {
             let mut reconnects = 0;
             let mut last_recieved_item = match consumer_channel.recv().await {
                 Ok(item) => item,
@@ -48,9 +48,16 @@ pub fn get_connect_thread(
                 }
             };
 
-            'connect: loop {
-                let connector = Connector::Rustls(Arc::clone(&tls_config));
+            if last_recieved_item.body == "QUIT" {
+                break 'reconnect;
+            }
 
+            'connect: loop {
+                if last_recieved_item.body == "QUIT" {
+                    break 'reconnect;
+                }
+
+                let connector = Connector::Rustls(Arc::clone(&tls_config));
                 if reconnects >= 5 {
                     break 'connect;
                 }
@@ -59,7 +66,6 @@ pub fn get_connect_thread(
                 let current_server_uri = resolve_server(&last_recieved_item.server_uri);
                 let req_body = &last_recieved_item.body;
                 let connection = connect_async_tls_with_config(&current_server_uri, None, false, Some(connector)).await;
-                print_async(stdout, &format!("{connection:?}")).await;
 
                 match connection {
                     Ok((ws, _)) => {
@@ -70,7 +76,6 @@ pub fn get_connect_thread(
                             eprintln!("send failed: {e}")
                         } else {
                             reconnects = 0;
-                            print_async(stdout, "Sent message!\n").await;
                         }
 
                         'listen: loop {
@@ -78,18 +83,24 @@ pub fn get_connect_thread(
                                 msg = source.next() => {
                                     if let None = parse_server_msg(&msg) {
                                         reconnects += 1;
-                                        print_async(stdout, "Exited bcs of none!\n").await;
+                                        print_async(stdout, "no message\n").await;
+                                        let _ = sink.send(Message::Close(None)).await;
                                         break 'listen
                                     }
                                 }
 
                                 Ok(cmd) = consumer_channel.recv() => {
-                                    print_async(stdout, "Recieved from consumer channel!\n").await;
+                                    if cmd.body == "QUIT" {
+                                        let _ = sink.send(Message::Close(None)).await;
+                                        break 'reconnect;
+                                    }
+                                    
                                     last_recieved_item = cmd.clone();
                                     let cmd_server_uri = resolve_server(&cmd.server_uri);
 
                                     if cmd_server_uri != current_server_uri {
                                         reconnects += 1;
+                                        let _ = sink.send(Message::Close(None)).await;
                                         break 'listen;
                                     }
 
