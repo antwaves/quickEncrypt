@@ -15,8 +15,11 @@ pub struct SendCommand {
 
 impl SendCommand {
     pub fn get_request(&self, client_state : &ClientState) -> Option<String> {
-        let recv_username = self.recv_username.as_ref()?;
-        let send_username = client_state.username.as_deref()?;
+        let recv_username = self.recv_username.as_deref()
+            .or(client_state.reciever_username.as_deref())?;
+
+        let send_username = self.send_username.as_deref()
+            .or(client_state.username.as_deref())?;
 
         Some(format!(
             "SEND\n{}\nFROM\n{}\n{}\n\n",
@@ -26,6 +29,17 @@ impl SendCommand {
 }
 
 /// Contains information needed to register as a user at a server. Used in [`crate::user_interface`]
+///
+/// Usage
+/// ```
+/// use client::commands::RegisterCommand;
+///
+/// let username = "bob";
+/// let server_ip = "ws://localhost:8001";
+/// let data = RegisterCommand { username, server_ip };
+///
+/// assert_eq!(data.get_request(), Some("SEND\nalice\n\"Hey!\"\nFROM\nbob\n\n".to_string()));
+/// ```
 #[derive(Debug)]
 pub struct RegisterCommand {
     pub username: String,

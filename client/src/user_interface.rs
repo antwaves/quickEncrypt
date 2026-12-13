@@ -2,8 +2,7 @@
 //! This module handles taking in and parsing user input
 
 use crate::{
-    commands::{self, Command, quit, ClientState},
-    request_handler, user_interface,
+    commands::{self, ClientState, Command, SendCommand, quit}, request_handler, user_interface,
 };
 use fibre::spsc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
@@ -59,6 +58,30 @@ pub fn get_input_thread(
                     };
                     Some(request_handler::Request {body: user_info.get_request(), server_uri})
                 },
+                
+                Command::PossibleMessage => {
+                    let Some(connected) = client_state.connected_server.clone() else {
+                        println!("Connect to a server first!");
+                        continue;
+                    };
+                    if client_state.username.is_none() || client_state.reciever_username.is_none() {
+                        println!("malformed input");
+                        continue;
+                    }
+
+                    let command = SendCommand { 
+                        message : Some(format!("\"{}\"", input.trim())),
+                        send_username : None,
+                        recv_username : None,
+                        server_uri : None
+                    };
+                    let Some(body) = command.get_request(&client_state) else {
+                        eprintln!("malformed input");
+                        continue;
+                    };
+
+                    Some(request_handler::Request { body : body, server_uri: connected })
+                }
 
                 Command::ConnectToServer(server) => {
                     client_state.connected_server = Some(server);
@@ -73,7 +96,7 @@ pub fn get_input_thread(
                 Command::Quit => {
                     quit(&mut sender_channel).await;
                     None
-                }
+                },
 
                 _ => {
                     println!("Please enter a proper command");

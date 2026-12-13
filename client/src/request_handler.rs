@@ -71,8 +71,6 @@ pub fn get_connect_thread(
                 match connection {
                     Ok((ws, _)) => {
                         let (mut sink, mut source) = ws.split();
-                        print_async(stdout, &format!("Sending {}\n", req_body)).await;
-
                         if let Err(e) = sink.send(Message::text(req_body)).await {
                             eprintln!("send failed: {e}")
                         } else {
