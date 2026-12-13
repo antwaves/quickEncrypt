@@ -17,21 +17,31 @@ pub fn get_input_thread(
     tokio::spawn(async move {
         let mut stdout = tokio::io::stdout();
         let mut stdin = tokio::io::BufReader::new(tokio::io::stdin());
-        let mut client_state = ClientState { connected_server : None };
+        let mut client_state = ClientState { connected_server : None, username : None};
 
         loop {
             let mut input = String::new();
 
-            // this is left overly complicated to allow for it to be expanded on in the future
             let cmd = match user_interface::get_command(&mut input, &mut stdout, &mut stdin).await {
                 Command::SendToUserUsingServer(command_message) => {
+                    let Some(body) = command_message.get_request(&client_state) else {
+                        eprintln!("malformed input: missing some part of request body");
+                        continue;
+                    };
+
+                    let Some(server_uri) = command_message.server_uri else {
+                        eprintln!("malformed input: no server_uri");
+                        continue;
+                    };
+                    
                     request_handler::Request {
-                        body: command_message.get_request(),
-                        server_uri: command_message.server_uri.to_string(),
+                        body,
+                        server_uri
                     }
                 }
 
                 Command::RegisterAsUser(user_info) => {
+                    client_state.username = Some(user_info.username.clone());
                     request_handler::Request {
                         body: user_info.get_request(),
                         server_uri: user_info.server_uri.to_string(),
@@ -43,10 +53,13 @@ pub fn get_input_thread(
                     continue;
                 }
 
+
+
                 Command::Quit => {
                     let _ = quit();
                     break;
                 }
+
                 _ => {
                     println!("Please enter a proper command");
                     continue;
@@ -111,10 +124,10 @@ fn parse_command(fields: Vec<&str>) -> commands::Command {
         [
             "send", message, "to", recv_username, "as", send_username, "using", server_uri,
         ] => Command::SendToUserUsingServer(commands::SendCommand {
-            message: message.to_string(),
-            recv_username: recv_username.to_string(),
-            server_uri: server_uri.to_string(),
-            send_username: send_username.to_string(),
+            message: Some(message.to_string()),
+            recv_username: Some(recv_username.to_string()),
+            server_uri: Some(server_uri.to_string()),
+            send_username: Some(send_username.to_string()),
         }),
         ["register", "as", username, "at", server_uri] => {
             Command::RegisterAsUser(

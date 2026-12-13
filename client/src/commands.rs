@@ -16,18 +16,23 @@
 /// ```
 #[derive(Debug)]
 pub struct SendCommand {
-    pub message: String,
-    pub send_username: String,
-    pub recv_username: String,
-    pub server_uri: String,
+    pub message: Option<String>,
+    pub send_username: Option<String>,
+    pub recv_username: Option<String>,
+    pub server_uri: Option<String>,
 }
 
 impl SendCommand {
-    pub fn get_request(&self) -> String {
-        format!(
+    pub fn get_request(&self, client_state : &ClientState) -> Option<String> {
+        let recv_username = self.recv_username.as_ref()?;
+        let send_username = self.send_username
+            .as_deref()
+            .or(client_state.username.as_deref())?;
+
+        Some(format!(
             "SEND\n{}\nFROM\n{}\n{}\n\n",
-            self.recv_username, self.send_username, self.message
-        )
+            recv_username, send_username, self.message.as_deref()?
+        ))
     }
 }
 
@@ -59,7 +64,7 @@ impl RegisterCommand {
 pub enum Command {
     SendToUserUsingServer(SendCommand),
     ConnectToServer(String), // client-side persistent
-    SendToUser,
+    SendToUser(),
     OpenUserConversation, // client-side conversation
     SendMessage,
     RegisterAsUser(RegisterCommand),
@@ -70,7 +75,8 @@ pub enum Command {
 
 #[derive(Debug)]
 pub struct ClientState {
-    pub connected_server : Option<String>
+    pub connected_server : Option<String>,
+    pub username : Option<String>
 }
 
 /// Quits
