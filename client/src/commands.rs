@@ -1,39 +1,51 @@
 //! # User Commands
 //! This module contains definitions for user commands and their associated data. It is used by [`crate::user_interface`]
 
-use fibre::spsc::BoundedAsyncSender;
-use crate::request_handler::Request;
+use crate::request_handler::{self, Request};
 
 /// Contains information needed to route a message through a server. Used in [`crate::user_interface`]
 #[derive(Debug)]
-pub struct SendCommand {
+pub struct SendCommandBuilder {
     pub message: Option<String>,
     pub send_username: Option<String>,
     pub recv_username: Option<String>,
     pub server_uri: Option<String>,
 }
 
-impl SendCommand {
-    pub fn get_request(&self, client_state : &ClientState) -> Option<String> {
-        let recv_username = self.recv_username.as_deref()
-            .or(client_state.reciever_username.as_deref())?;
+impl SendCommandBuilder {
+    pub fn build(self, context : &ClientState ) -> Result<SendCommand, &'static str> {
+        let message = self
+            .message
+            .filter(|s| !s.is_empty())
+            .ok_or("Message cannot be empty")?;
+        let server_uri = self.server_uri.or(context.connected_server.clone()).ok_or("provide server")?;
+        let send_username = self.send_username.or(context.username.clone()).ok_or("provide sender username")?;
+        let recv_username = self.recv_username.or(context.reciever_username.clone()).ok_or("provide recieve username")?;
 
-        let send_username = self.send_username.as_deref()
-            .or(client_state.username.as_deref())?;
-
-        Some(format!(
-            "SEND\n{}\nFROM\n{}\n{}\n\n",
-            recv_username, send_username, self.message.as_deref()?
-        ))
+        Ok(SendCommand { 
+            message,
+            send_username,
+            recv_username,
+            server_uri
+        })
     }
 }
 
 #[derive(Debug)]
-pub struct CompleteSendCommand {
+pub struct SendCommand {
     pub message : String,
     pub send_username : String,
     pub recv_username : String,
     pub server_uri : String
+}
+
+impl SendCommand {
+    pub fn get_request(&self) -> String {
+        format!(
+            "SEND\n{}\nFROM\n{}\n{}\n\n",
+            self.recv_username, self.send_username, self.message
+        )
+    }
 }
 
 /// Contains information needed to register as a user at a server. Used in [`crate::user_interface`]
@@ -67,7 +79,7 @@ pub enum Command {
     /// Sends a message to a user, requiring the client context to provide a server_uri
     /// 
     /// usage by input: send "\[message\]" to \[reciever_username\] as \[sender_username\]
-    SendToUserUsingServer(SendCommand),
+    SendToUserUsingServer(SendCommandBuilder),
     /// Connects to a server, updates the client context
     /// 
     /// usage by input: connect to \[server_uri\]
@@ -75,7 +87,7 @@ pub enum Command {
     /// Sends a message to a user, requiring the client context to provide a server_uri and receiever username
     ///
     /// usage by input: send "\[message\]" to \[reciever_username\]
-    SendToUser(SendCommand),
+    SendToUser(SendCommandBuilder),
     /// Opens a conversation, updates the client context, requires client context to provide server_uri
     /// 
     /// usage by input: chat with \[reciever_username\]
@@ -102,15 +114,10 @@ pub struct ClientState {
     pub reciever_username : Option<String>
 }
 
-/// Quits
-pub async fn quit(sender_channel : &mut BoundedAsyncSender<Request>) {
-    let cmd = Request {
+/// Quit request
+pub fn quit() -> request_handler::Request {
+    Request {
         body : "QUIT".to_string(),
         server_uri : "".to_string()
-    };
-
-    if let Err(e) = sender_channel.send(cmd).await {
-        eprintln!("[Sync Sender] Send error: {:?}", e);
-
     }
 }
