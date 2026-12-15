@@ -28,6 +28,14 @@ impl SendCommand {
     }
 }
 
+#[derive(Debug)]
+pub struct CompleteSendCommand {
+    pub message : String,
+    pub send_username : String,
+    pub recv_username : String,
+    pub server_uri : String
+}
+
 /// Contains information needed to register as a user at a server. Used in [`crate::user_interface`]
 ///
 /// Usage

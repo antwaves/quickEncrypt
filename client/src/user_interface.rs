@@ -11,6 +11,8 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 /// Returns a handle to an input thread, which parses user input and sends it to the websocket thread
 pub fn get_input_thread(
     mut sender_channel: spsc::BoundedAsyncSender<request_handler::Request>,
+    mut log_consumer_channel: spsc::BoundedAsyncReceiver<String>,
+
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut stdout = tokio::io::stdout();
@@ -18,9 +20,10 @@ pub fn get_input_thread(
         let mut client_state = ClientState { connected_server : None, username : None, reciever_username : None};
 
         loop {
+            let input_prompt = &(format!("{}: ", client_state.username.clone().unwrap_or("Enter".to_string())));
             let mut input = String::new();
 
-            let cmd = match user_interface::get_command(&mut input, &mut stdout, &mut stdin).await {
+            let cmd = match user_interface::get_command(&mut input, &mut stdout, &mut stdin, input_prompt).await {
                 Command::SendToUserUsingServer(command) => {
                     let Some(body) = command.get_request(&client_state) else {
                         eprintln!("malformed input");
@@ -28,7 +31,7 @@ pub fn get_input_thread(
                     };
 
                     let Some(server_uri) = command.server_uri else {
-                        println!("malformed input");
+                        eprintln!("malformed input");
                         continue;
                     };
                     
@@ -42,18 +45,18 @@ pub fn get_input_thread(
                     };
 
                     let Some(server_uri) = client_state.connected_server.clone() else {
-                        println!("Connect to a server first!");
+                        eprintln!("Connect to a server first!");
                         continue;
                     };
 
                     Some(request_handler::Request {body, server_uri})
-                }
+                },
 
 
                 Command::RegisterAsUser(user_info) => {
                     client_state.username = Some(user_info.username.clone());
                     let Some(server_uri) = client_state.connected_server.clone() else {
-                        println!("Connect to a server first!");
+                        eprintln!("Connect to a server first!");
                         continue;
                     };
                     Some(request_handler::Request {body: user_info.get_request(), server_uri})
@@ -61,11 +64,11 @@ pub fn get_input_thread(
                 
                 Command::PossibleMessage => {
                     let Some(connected) = client_state.connected_server.clone() else {
-                        println!("Connect to a server first!");
+                        eprintln!("Connect to a server first!");
                         continue;
                     };
                     if client_state.username.is_none() || client_state.reciever_username.is_none() {
-                        println!("malformed input");
+                        eprintln!("malformed input");
                         continue;
                     }
 
@@ -81,15 +84,20 @@ pub fn get_input_thread(
                     };
 
                     Some(request_handler::Request { body : body, server_uri: connected })
-                }
+                },
 
                 Command::ConnectToServer(server) => {
                     client_state.connected_server = Some(server);
                     None
-                }
+                },
 
                 Command::OpenUserConversation(username) => {
                     client_state.reciever_username = Some(username);
+                    None
+                },
+
+                Command::CloseConversation => {
+                    client_state.reciever_username = None;
                     None
                 }
 
@@ -99,7 +107,7 @@ pub fn get_input_thread(
                 },
 
                 _ => {
-                    println!("Please enter a proper command");
+                    eprintln!("Please enter a proper command");
                     continue;
                 }
             };
@@ -108,11 +116,12 @@ pub fn get_input_thread(
                 continue;
             };
             if let Err(e) = sender_channel.send(command).await {
-                eprintln!("[Sync Sender] Send error: {:?}", e);
+                eprintln!("[Sync Command Sender] Send error: {:?}", e);
             }
         }
     })
 }
+
 
 /// Gets a command from the user, and parses it into a `CommandType`.
 /// See [`crate::commands::Command`]
@@ -125,8 +134,9 @@ pub async fn get_command<'a>(
     input: &mut String,
     stdout: &mut tokio::io::Stdout,
     stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
+    prompt : &str
 ) -> commands::Command {
-    write_input_to_buffer(stdout, stdin, "Enter: ", input).await;
+    write_input_to_buffer(stdout, stdin, prompt, input).await;
 
     let mut fields : Vec<String> = vec![];
     let mut current_contained = String::new();

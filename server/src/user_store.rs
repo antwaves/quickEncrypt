@@ -25,8 +25,6 @@ impl UserStore {
     ) -> Result<(), String> {
         let mut user_map = self.users.lock().unwrap();
         user_map.insert(username.to_string(), Arc::new(message_sender.clone()));
-        println!("Connected message sender to {username}");
-        println!("{:?}", user_map);
         Ok(())
     }
 

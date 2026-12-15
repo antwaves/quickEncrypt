@@ -32,13 +32,11 @@ pub struct Request {
 /// Returns the connect thread, which consumes messages from the input thread, and connects to a websocket server based on said messages
 pub fn get_connect_thread(
     mut consumer_channel: spsc::BoundedAsyncReceiver<Request>,
+    mut log_producer_channel: spsc::BoundedAsyncSender<String>,
 ) -> tokio::task::JoinHandle<()> {
-
     let tls_config = connector_config::get_or_create_tls_config(Path::new("certs/certs.pem"));
 
     tokio::spawn(async move {
-        let stdout = &mut tokio::io::stdout();
-
         'reconnect : loop {
             let mut reconnects = 0;
             let mut last_recieved_item = match consumer_channel.recv().await {
@@ -63,7 +61,8 @@ pub fn get_connect_thread(
                     break 'connect;
                 }
 
-                print_async(stdout, "Connected\n").await;
+                send_message_over_channel(&mut log_producer_channel, &format!("Connected to {}!", last_recieved_item.server_uri)).await;
+                
                 let current_server_uri = resolve_server(&last_recieved_item.server_uri);
                 let req_body = &last_recieved_item.body;
                 let connection = connect_async_tls_with_config(&current_server_uri, None, false, Some(connector)).await;
@@ -71,6 +70,7 @@ pub fn get_connect_thread(
                 match connection {
                     Ok((ws, _)) => {
                         let (mut sink, mut source) = ws.split();
+                        
                         if let Err(e) = sink.send(Message::text(req_body)).await {
                             eprintln!("send failed: {e}")
                         } else {
@@ -82,7 +82,8 @@ pub fn get_connect_thread(
                                 msg = source.next() => {
                                     if let None = parse_server_msg(&msg) {
                                         reconnects += 1;
-                                        print_async(stdout, "no message\n").await;
+                                        send_message_over_channel(&mut log_producer_channel, "no message").await;
+
                                         let _ = sink.send(Message::Close(None)).await;
                                         break 'listen
                                     }
@@ -103,7 +104,6 @@ pub fn get_connect_thread(
                                         break 'listen;
                                     }
 
-                                    print_async(stdout, &format!("Sending {}\n", &cmd.body)).await;
                                     if let Err(e) = sink.send(Message::text(cmd.body)).await {
                                         eprintln!("send failed: {e}")
                                     } else {
@@ -117,7 +117,7 @@ pub fn get_connect_thread(
                     }
 
                     Err(Error::Io(io_err)) => {
-                        println!("io err {io_err}");
+                        eprintln!("io err {io_err}");
                         break 'connect;
                     }
 
@@ -154,14 +154,8 @@ fn parse_server_msg(msg: &Option<Result<Message, Error>>) -> Option<&Message> {
     }
 }
 
-/// Prints out a string without blocking
-async fn print_async(stdout: &mut tokio::io::Stdout, output: &str) {
-    stdout
-        .write_all(output.as_bytes())
-        .await
-        .expect("Failed write while giving input prompt!");
-    stdout
-        .flush()
-        .await
-        .expect("Failed flush while getting input");
+async fn send_message_over_channel(channel : &mut spsc::BoundedAsyncSender<String>, message : &str) {
+    if let Err(e) = channel.send(message.to_string()).await {
+        eprintln!("[Sync Log Sender] Send error: {:?}", e);
+    }
 }
