@@ -6,13 +6,14 @@ use crate::{
     request_handler,
     user_read::get_command
 };
-use fibre::spsc;
+use fibre::{spsc, mpsc};
 
 
 /// Returns a handle to an input thread, which parses user input and sends it to the websocket thread
 pub fn get_input_thread(
-    mut sender_channel: spsc::BoundedAsyncSender<request_handler::Request>,
-    mut log_consumer_channel: spsc::BoundedAsyncReceiver<String>,
+    mut command_sender_channel: spsc::BoundedAsyncSender<request_handler::Request>,
+    mut log_producer_channel: mpsc::BoundedAsyncSender<String>,
+    mut log_consumer_channel: mpsc::BoundedAsyncReceiver<String>,
 
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
@@ -24,12 +25,13 @@ pub fn get_input_thread(
             let input_prompt = &(format!("{}: ", client_state.username.clone().unwrap_or("Enter".to_string())));
             let mut input = String::new();
 
-            let req = action_from_command(get_command(&mut input, &mut stdout, &mut stdin, input_prompt).await, &mut client_state, &input);
+            let cmd = get_command(&mut input, &mut stdout, &mut stdin, input_prompt, &mut log_consumer_channel).await;
+            let req = action_from_command(cmd, &mut client_state, &input, &mut log_producer_channel).await;
             let Some(request) = req else {
                 continue;
             };
             
-            if let Err(e) = sender_channel.send(request).await {
+            if let Err(e) = command_sender_channel.send(request).await {
                 eprintln!("[Sync Command Sender] Send error: {:?}", e);
             }
         }
@@ -37,7 +39,7 @@ pub fn get_input_thread(
 }
 
 
-pub fn action_from_command(cmd : Command, client_state : &mut ClientState, input : &str) -> Option<request_handler::Request> {
+async fn action_from_command(cmd : Command, client_state : &mut ClientState, input : &str, log_producer_channel: &mut mpsc::BoundedAsyncSender<String>) -> Option<request_handler::Request> {
     match cmd {
         Command::SendToUserUsingServer(command) => {
             if let Ok(request) = build_send_from_context(command, &client_state) {
@@ -64,7 +66,10 @@ pub fn action_from_command(cmd : Command, client_state : &mut ClientState, input
             if let Ok(request) = build_send_from_context(command, &client_state) {
                 return Some(request)
             }
-            None
+            else {
+                let _ = log_producer_channel.send("Enter a valid command. Press help for help".to_string()).await;
+                None
+            }
         },
 
         Command::RegisterAsUser(user_info) => {

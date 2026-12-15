@@ -2,7 +2,11 @@
 //! This module handles reading and parsing user input
 
 use crate::commands::{self, Command};
+use fibre::mpsc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+
+const CLEAR_LINE : &'static str = "\r\x1b[2K";
+
 
 /// Gets a command from the user, and parses it into a `CommandType`.
 /// See [`crate::commands::Command`]
@@ -15,9 +19,10 @@ pub async fn get_command<'a>(
     input: &mut String,
     stdout: &mut tokio::io::Stdout,
     stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
-    prompt : &str
+    prompt : &str,
+    log_channel : &mut mpsc::BoundedAsyncReceiver<String>
 ) -> commands::Command {
-    write_input_to_buffer(stdout, stdin, prompt, input).await;
+    write_input_to_buffer(stdout, stdin, prompt, input, log_channel).await;
 
     let mut fields : Vec<String> = vec![];
     let mut current_contained = String::new();
@@ -95,19 +100,29 @@ async fn write_input_to_buffer(
     stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
     prompt: &str,
     buffer: &mut String,
+    log_channel : &mut mpsc::BoundedAsyncReceiver<String>
 ) {
-    stdout
-        .write_all(prompt.as_bytes())
-        .await
-        .expect("Failed write while giving input prompt!");
-    stdout
-        .flush()
-        .await
-        .expect("Failed flush while getting input");
+    loop {
+        stdout
+            .write_all(prompt.as_bytes())
+            .await
+            .expect("failed to write");
+        stdout
+            .flush()
+            .await
+            .expect("failed to flush");
 
-    stdin
-        .read_line(buffer)
-        .await
-        .expect("Failed to recieve input");
+        tokio::select! {
+            Ok(log) = log_channel.recv() => {
+                let output = format!("{CLEAR_LINE}{log}\n");
+                stdout.write_all(output.as_bytes()).await.expect("failed to write");
+                stdout.flush().await.expect("failed to flush");
+            }
+
+            line = stdin.read_line(buffer) => {
+                line.expect("failed to recv input");
+                break; 
+            }
+        };
+    }
 }
-

@@ -1,7 +1,7 @@
 //! # Websocket Connection Handler
 //! This module handles connecting to a websocket server. It recieves messages from [`crate::user_interface`]
 
-use fibre::spsc;
+use fibre::{spsc, mpsc};
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::{connect_async_tls_with_config, Connector};
 use tokio_tungstenite::tungstenite::{Error, Message};
@@ -31,7 +31,7 @@ pub struct Request {
 /// Returns the connect thread, which consumes messages from the input thread, and connects to a websocket server based on said messages
 pub fn get_connect_thread(
     mut consumer_channel: spsc::BoundedAsyncReceiver<Request>,
-    mut log_producer_channel: spsc::BoundedAsyncSender<String>,
+    mut log_producer_channel: mpsc::BoundedAsyncSender<String>,
 ) -> tokio::task::JoinHandle<()> {
     let tls_config = connector_config::get_or_create_tls_config(Path::new("certs/certs.pem"));
 
@@ -153,7 +153,7 @@ fn parse_server_msg(msg: &Option<Result<Message, Error>>) -> Option<&Message> {
     }
 }
 
-async fn send_message_over_channel(channel : &mut spsc::BoundedAsyncSender<String>, message : &str) {
+async fn send_message_over_channel(channel : &mut mpsc::BoundedAsyncSender<String>, message : &str) {
     if let Err(e) = channel.send(message.to_string()).await {
         eprintln!("[Sync Log Sender] Send error: {:?}", e);
     }
