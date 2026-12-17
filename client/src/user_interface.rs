@@ -22,7 +22,10 @@ pub fn get_input_thread(
         let mut client_state = ClientState { connected_server : None, username : None, reciever_username : None};
 
         loop {
-            let input_prompt = &(format!("{}: ", client_state.username.clone().unwrap_or("Enter".to_string())));
+            let input_prompt = &(format!("{} {} ", 
+                                client_state.username.clone().unwrap_or("Enter".to_string()),  
+                                if client_state.reciever_username == None { "|" } else {":"})
+                            );
             let mut input = String::new();
 
             let cmd = get_command(&mut input, &mut stdout, &mut stdin, input_prompt, &mut log_consumer_channel).await;

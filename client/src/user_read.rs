@@ -20,9 +20,9 @@ pub async fn get_command<'a>(
     stdout: &mut tokio::io::Stdout,
     stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
     prompt : &str,
-    log_channel : &mut mpsc::BoundedAsyncReceiver<String>
+    message_channel: &mut mpsc::BoundedAsyncReceiver<String>
 ) -> commands::Command {
-    write_input_to_buffer(stdout, stdin, prompt, input, log_channel).await;
+    read_line_with_messages(stdout, stdin, prompt, input, message_channel).await;
 
     let mut fields : Vec<String> = vec![];
     let mut current_contained = String::new();
@@ -94,35 +94,60 @@ fn parse_command(fields: Vec<&str>) -> commands::Command {
     }
 }
 
-/// Writes user input to a mutable string, taking in a prompt and an async stdout
-async fn write_input_to_buffer(
-    stdout: &mut tokio::io::Stdout,
-    stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
+/// Writes user input to a mutable string, while also printing logs
+async fn read_line_with_messages<O, I>(
+    out: &mut O,
+    input: &mut I,
     prompt: &str,
     buffer: &mut String,
-    log_channel : &mut mpsc::BoundedAsyncReceiver<String>
-) {
+    message_channel: &mut mpsc::BoundedAsyncReceiver<String>
+)
+where
+    O: AsyncWriteExt + Unpin,
+    I: AsyncBufReadExt + Unpin,
+{
     loop {
-        stdout
+        out
             .write_all(prompt.as_bytes())
             .await
             .expect("failed to write");
-        stdout
+        out
             .flush()
             .await
             .expect("failed to flush");
 
         tokio::select! {
-            Ok(log) = log_channel.recv() => {
-                let output = format!("{CLEAR_LINE}{log}\n");
-                stdout.write_all(output.as_bytes()).await.expect("failed to write");
-                stdout.flush().await.expect("failed to flush");
+            Ok(msg) = message_channel.recv() => {
+                let parsed = parse_message(msg);
+                let output = format!("{CLEAR_LINE}{parsed}\n");
+                out.write_all(output.as_bytes()).await.expect("failed to write");
+                out.flush().await.expect("failed to flush");
             }
 
-            line = stdin.read_line(buffer) => {
+            line = input.read_line(buffer) => {
                 line.expect("failed to recv input");
                 break; 
             }
         };
+    }
+}
+
+
+fn parse_message(msg : String) -> String {
+    if !msg.contains("\n\n") { // every server thingy should end with this
+        return msg;
+    }
+    let fields : Vec<_> = msg.trim().lines().collect();
+
+    match fields.as_slice() {
+        ["SEND", _, "FROM", send_username, msg] => {
+            let mut m = msg.chars();
+            m.next();
+            m.next_back();
+            format!("{}: {}", send_username, m.as_str())
+        },
+        _ => {
+            msg
+        }
     }
 }

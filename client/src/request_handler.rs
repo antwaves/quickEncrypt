@@ -41,10 +41,11 @@ pub fn get_connect_thread(
             let mut last_recieved_item = match consumer_channel.recv().await {
                 Ok(item) => item,
                 Err(e) => {
-                    println!("{e}:?");
+                    send_message_over_channel(&mut log_producer_channel, &format!("Error: {e}!")).await;
                     return;
                 }
             };
+
 
             if last_recieved_item.body == "QUIT" {
                 break 'reconnect;
@@ -60,11 +61,10 @@ pub fn get_connect_thread(
                     break 'connect;
                 }
 
-                send_message_over_channel(&mut log_producer_channel, &format!("Connected to {}!", last_recieved_item.server_uri)).await;
-                
                 let current_server_uri = resolve_server(&last_recieved_item.server_uri);
                 let req_body = &last_recieved_item.body;
                 let connection = connect_async_tls_with_config(&current_server_uri, None, false, Some(connector)).await;
+                send_message_over_channel(&mut log_producer_channel, &format!("Connected to {}!", last_recieved_item.server_uri)).await;
 
                 match connection {
                     Ok((ws, _)) => {
@@ -79,13 +79,17 @@ pub fn get_connect_thread(
                         'listen: loop {
                             tokio::select! {
                                 msg = source.next() => {
-                                    if let None = parse_server_msg(&msg) {
+                                    if let Some(message) = parse_server_msg(&msg) {
+                                        send_message_over_channel(&mut log_producer_channel, message.to_text().unwrap()).await
+                                    }
+                                    else {
                                         reconnects += 1;
                                         send_message_over_channel(&mut log_producer_channel, "no message").await;
 
                                         let _ = sink.send(Message::Close(None)).await;
                                         break 'listen
                                     }
+
                                 }
 
                                 Ok(cmd) = consumer_channel.recv() => {
@@ -147,7 +151,6 @@ fn parse_server_msg(msg: &Option<Result<Message, Error>>) -> Option<&Message> {
             None
         }
         Some(Ok(msg)) => {
-            eprintln!("Recieved {msg}");
             Some(msg)
         }
     }
