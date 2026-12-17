@@ -20,7 +20,7 @@ pub async fn get_command<'a>(
     stdout: &mut tokio::io::Stdout,
     stdin: &mut tokio::io::BufReader<tokio::io::Stdin>,
     prompt : &str,
-    message_channel: &mut mpsc::BoundedAsyncReceiver<String>
+    message_channel: &mut mpsc::BoundedAsyncReceiver<String>,
 ) -> commands::Command {
     read_line_with_messages(stdout, stdin, prompt, input, message_channel).await;
 
@@ -132,7 +132,6 @@ where
     }
 }
 
-
 fn parse_message(msg : String) -> String {
     if !msg.contains("\n\n") { // every server thingy should end with this
         return msg;
@@ -147,7 +146,7 @@ fn parse_message(msg : String) -> String {
             format!("{} : {}", send_username, m.as_str())
         },
         ["SERVER", msg] => {
-            format!("SERVER | {msg}\n")
+            format!("SERVER | {msg}")
         }
         _ => {
             msg

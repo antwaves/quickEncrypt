@@ -46,7 +46,6 @@ pub fn get_connect_thread(
                 }
             };
 
-
             if last_recieved_item.body == "QUIT" {
                 break 'reconnect;
             }
@@ -69,7 +68,7 @@ pub fn get_connect_thread(
                     Ok((ws, _)) => {
                         let (mut sink, mut source) = ws.split();
                         
-                        if let Err(e) = sink.send(Message::text(req_body)).await {
+                        if req_body != "CONNECT" && let Err(e) = sink.send(Message::text(req_body)).await {
                             eprintln!("send failed: {e}")
                         } else {
                             reconnects = 0;
@@ -115,16 +114,16 @@ pub fn get_connect_thread(
                             }
                         }
 
-                        eprintln!("disconnected from {current_server_uri}...");
+                        send_message_over_channel(&mut log_producer_channel, &format!("disconnected from {current_server_uri}")).await;
                     }
 
                     Err(Error::Io(io_err)) => {
-                        eprintln!("io err {io_err}");
+                        send_message_over_channel(&mut log_producer_channel, &format!("io err {io_err}")).await;
                         break 'connect;
                     }
 
                     Err(e) => {
-                        eprintln!("connect failed: {e}");
+                        send_message_over_channel(&mut log_producer_channel, &format!("connect failed: {e}")).await;
                         reconnects += 1;
                     }
                 }

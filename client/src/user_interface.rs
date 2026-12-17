@@ -82,6 +82,7 @@ async fn action_from_command(cmd : Command, client_state : &mut ClientState, inp
 
         Command::RegisterAsUser(user_info) => {
             client_state.username = Some(user_info.username.clone());
+            client_state.reciever_username = None;
             let Some(server_uri) = client_state.connected_server.clone() else {
                 eprintln!("Connect to a server first!");
                 return None
@@ -91,9 +92,12 @@ async fn action_from_command(cmd : Command, client_state : &mut ClientState, inp
         },
         
 
-        Command::ConnectToServer(server) => {
-            client_state.connected_server = Some(server);
-            None
+        Command::ConnectToServer(server_uri) => {
+            client_state.connected_server = Some(server_uri.clone());
+            client_state.username = None;
+            client_state.reciever_username = None;
+            
+            Some(request_handler::Request { body: "CONNECT".to_string(), server_uri })
         },
 
         Command::OpenUserConversation(username) => {
