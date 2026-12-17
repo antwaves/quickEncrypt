@@ -64,7 +64,6 @@ pub fn get_connect_thread(
                 let current_server_uri = resolve_server(&last_recieved_item.server_uri);
                 let req_body = &last_recieved_item.body;
                 let connection = connect_async_tls_with_config(&current_server_uri, None, false, Some(connector)).await;
-                send_message_over_channel(&mut log_producer_channel, &format!("Connected to {}!", last_recieved_item.server_uri)).await;
 
                 match connection {
                     Ok((ws, _)) => {

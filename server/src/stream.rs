@@ -1,5 +1,5 @@
-use futures_util::StreamExt;
-use futures_util::stream::SplitStream;
+use futures_util::{SinkExt, StreamExt};
+use futures_util::stream::{SplitSink, SplitStream};
 use std::str;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_tungstenite::tungstenite::Message;
@@ -68,4 +68,14 @@ where
         }
     }
     None
+}
+
+pub async fn send_server_hi<T>(
+    sink: &mut SplitSink<WebSocketStream<T>, Message>
+) -> Result<(), tokio_tungstenite::tungstenite::Error>
+where 
+    T: AsyncRead + AsyncWrite + Unpin,
+{
+    let server_hi = format!("SERVER\nYou are connected. Server says hello.\n\n");
+    sink.send(Message::text(server_hi)).await
 }

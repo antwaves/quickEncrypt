@@ -33,9 +33,14 @@ pub fn get_input_thread(
             let Some(request) = req else {
                 continue;
             };
-            
+
+            let quit = request.body == "QUIT";
             if let Err(e) = command_sender_channel.send(request).await {
                 eprintln!("[Sync Command Sender] Send error: {:?}", e);
+            }
+
+            if quit {
+                break;
             }
         }
     })
@@ -70,7 +75,7 @@ async fn action_from_command(cmd : Command, client_state : &mut ClientState, inp
                 return Some(request)
             }
             else {
-                let _ = log_producer_channel.send("Enter a valid command. Press help for help".to_string()).await;
+                let _ = log_producer_channel.send("Enter a valid command. Press help for help\n".to_string()).await;
                 None
             }
         },

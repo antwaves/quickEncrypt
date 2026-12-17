@@ -11,7 +11,6 @@ use server::user_store;
 
 use crypto_handler::connector_config;
 
-// from oida.dev/rust-tokio-guide/getting-started/
 #[tokio::main]
 async fn main() -> io::Result<()> {
     let user_store = user_store::UserStore::new();
@@ -41,13 +40,13 @@ async fn main() -> io::Result<()> {
                         }
                     };
 
-                    println!("new tls!");
                     let (producer, mut consumer) = tokio::sync::mpsc::channel(5);
                     let Ok(ws) = accept_async(tls_stream).await else {
                         println!("failed to upgrade!");
                         return Err(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "tls handshake failed"));
                     };
                     let (mut sink, mut source) = ws.split();
+                    let _ = stream::send_server_hi(&mut sink).await;
 
                     loop {
                         tokio::select! {

@@ -144,8 +144,11 @@ fn parse_message(msg : String) -> String {
             let mut m = msg.chars();
             m.next();
             m.next_back();
-            format!("{}: {}", send_username, m.as_str())
+            format!("{} : {}", send_username, m.as_str())
         },
+        ["SERVER", msg] => {
+            format!("SERVER | {msg}\n")
+        }
         _ => {
             msg
         }
