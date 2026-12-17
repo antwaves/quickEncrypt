@@ -50,12 +50,18 @@ async fn main() -> io::Result<()> {
 
                     loop {
                         tokio::select! {
-                            Some(Ok(_)) = stream::action_from_stream(&mut source, user_store_copy.clone(), &producer) => (),
+                            Some(item) = stream::action_from_stream(&mut source, user_store_copy.clone(), &producer) => {
+                                if let Err(e) = item {
+                                    println!("Error : {e}");
+                                    break;
+                                }
+                            },
 
                             Some(item) = consumer.recv() => {
                                 println!("ITEM:: {item:?}");
                                 let _res = sink.send(Message::text(item)).await;
                             }
+
 
                             _ = signal::ctrl_c() => {
                                 eprintln!("shutting down, draining");

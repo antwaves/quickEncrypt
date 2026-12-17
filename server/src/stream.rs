@@ -62,7 +62,6 @@ where
             }
             Ok(_) => continue,
             Err(e) => {
-                println!("Err  : {e:?}");
                 return Some(Err(e));
             }
         }
