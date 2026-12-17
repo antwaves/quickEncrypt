@@ -9,18 +9,25 @@ pub async fn route_msg(msg: Message<'_>, user_store: &UserStore) -> std::io::Res
         "SEND\n{}\nFROM\n{}\n{}\n\n",
         msg.recv_user, msg.send_user, msg.message
     );
+
     match resolve_user(user_store, msg.recv_user).await {
         Some(channel) => {
-            println!("Sent {message}");
             let _ = channel.send(message).await;
         }
-        None => todo!(),
+        None => {
+            println!("Send failed!");
+            let message = format!("SERVER\nSend to {} failed.\n\n", msg.recv_user);
+            if let Some(c) = resolve_user(user_store, msg.send_user).await {
+                let _ = c.send(message).await;
+                
+            }
+        }
     };
 
     Ok(())
 }
 
-async fn resolve_user(
+pub async fn resolve_user(
     user_store: &UserStore,
     username: &str,
 ) -> Option<Arc<tokio::sync::mpsc::Sender<String>>> {

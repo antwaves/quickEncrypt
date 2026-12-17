@@ -58,7 +58,7 @@ async fn main() -> io::Result<()> {
                             },
 
                             Some(item) = consumer.recv() => {
-                                println!("ITEM:: {item:?}");
+                                println!("{item}");
                                 let _res = sink.send(Message::text(item)).await;
                             }
 

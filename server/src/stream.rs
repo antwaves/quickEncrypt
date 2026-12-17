@@ -29,12 +29,22 @@ where
 
     match a {
         request::Action::SendMessageToUser(message_info) => {
-            println!("MESSAGE INFO: {message_info:?}");
             let _ = route::route_msg(message_info, &user_store).await;
         }
         request::Action::RegisterUser(username) => {
             println!("USER INFO: {username:?}");
-            let _ = user_store.register_user(username, producer_channel);
+            let r = user_store.clone().register_user(username, producer_channel);
+
+            match r {
+                Ok(_) => {
+                    let msg = format!("SERVER\nRegister successful! Hello {username}.\n\n");
+                    if let Some(channel) = route::resolve_user(&user_store, username).await {
+                        let _ = channel.send(msg).await;
+                    }
+    
+                }
+                Err(e) => println!("ERROR WHEN REGISTERING : {e}")
+            }
         }
         _ => (),
     }
