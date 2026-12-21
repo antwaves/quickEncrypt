@@ -20,14 +20,14 @@ pub fn get_input_thread(
         let mut stdout = tokio::io::stdout();
         let mut stdin = tokio::io::BufReader::new(tokio::io::stdin());
         let mut client_state = ClientState { connected_server : None, username : None, reciever_username : None};
-
+        
         loop {
+            let prompt = client_state.username.clone().unwrap_or("Enter".to_string());
+            let prompt_sep = if client_state.reciever_username == None { "|" } else {":"};
             let input_prompt = &(format!("{} {} ", 
-                                client_state.username.clone().unwrap_or("Enter".to_string()),  
-                                if client_state.reciever_username == None { "|" } else {":"})
-                            );
-            let mut input = String::new();
+                                prompt, prompt_sep));
 
+            let mut input = String::new();
             let cmd = get_command(&mut input, &mut stdout, &mut stdin, input_prompt, &mut log_consumer_channel).await;
             let req = action_from_command(cmd, &mut client_state, &input, &mut log_producer_channel).await;
             let Some(request) = req else {
@@ -96,7 +96,7 @@ async fn action_from_command(cmd : Command, client_state : &mut ClientState, inp
             client_state.connected_server = Some(server_uri.clone());
             client_state.username = None;
             client_state.reciever_username = None;
-            
+
             Some(request_handler::Request { body: "CONNECT".to_string(), server_uri })
         },
 

@@ -1,5 +1,5 @@
 //! # User Read
-//! This module handles reading and parsing user input
+//! This module handles reading and parsing user input while also accepting log/server messages
 
 use crate::commands::{self, Command};
 use fibre::mpsc;
@@ -146,7 +146,7 @@ fn parse_message(msg : String) -> String {
             format!("{} : {}", send_username, m.as_str())
         },
         ["SERVER", msg] => {
-            format!("SERVER | {msg}")
+            format!("SERVER | {msg}\n")
         }
         _ => {
             msg

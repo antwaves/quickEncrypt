@@ -58,10 +58,8 @@ async fn main() -> io::Result<()> {
                             },
 
                             Some(item) = consumer.recv() => {
-                                println!("{item}");
                                 let _res = sink.send(Message::text(item)).await;
                             }
-
 
                             _ = signal::ctrl_c() => {
                                 eprintln!("shutting down, draining");

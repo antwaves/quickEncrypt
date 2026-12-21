@@ -63,7 +63,6 @@ where
         match result {
             Ok(Message::Text(text)) => {
                 let lines = text.trim().lines().map(String::from).collect();
-                println!("{lines:?}");
                 return Some(Ok(lines));
             }
             Ok(Message::Close(_)) => {
